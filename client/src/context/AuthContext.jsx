@@ -25,10 +25,8 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     localStorage.removeItem('medassist_user'); // earlier versions kept patient details here
-    setSessionExpiredHandler(() => {
-      setUser(null);
-      setHasExpired(true);
-    });
+    // The user is kept, so their page stays mounted under a dialog that asks for the password.
+    setSessionExpiredHandler(() => setHasExpired(true));
     if (tokenStore.get()) restore();
   }, [restore]);
 

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { encounterApi, labApi, prescriptionApi } from '../../../api/index.js';
 import {
@@ -13,7 +13,8 @@ import { EMPTY_MEDICATION } from '../../../constants/clinical.js';
 import { ENCOUNTER_STATUS } from '../../../constants/status.js';
 import { useAction } from '../../../hooks/useAction.js';
 import { useApi } from '../../../hooks/useApi.js';
-import { ageFrom, formatDateTime, fullName, plural } from '../../../utils/format.js';
+import { useRequestId } from '../../../hooks/useRequestId.js';
+import { ageFrom, formatDateTime, formatTime, fullName, plural } from '../../../utils/format.js';
 import { VitalsRibbon } from '../VitalsRibbon.jsx';
 import { AiSummaryCard } from './AiSummaryCard.jsx';
 import { LabOrderCard } from './LabOrderCard.jsx';
@@ -21,6 +22,7 @@ import { PatientBanner } from './PatientBanner.jsx';
 import { PrescriptionCard } from './PrescriptionCard.jsx';
 import { SoapNotes } from './SoapNotes.jsx';
 import { VitalsForm } from './VitalsForm.jsx';
+import { useAutosave } from './useAutosave.js';
 import { VITAL_FIELDS } from './vitalFields.js';
 
 const toNotes = (encounter) => ({
@@ -46,26 +48,46 @@ const isBlank = (medicine) => Object.values(medicine).every((value) => !String(v
 const isUnfinished = (medicine) =>
   !isBlank(medicine) && ['name', 'dosage', 'frequency', 'duration'].some((field) => !medicine[field].trim());
 
-export const EncounterEditor = ({ encounter }) => {
+const SaveStatus = ({ state, savedAt }) => {
+  if (state === 'saving') return 'Saving…';
+  if (state === 'unsaved') return 'Saving in a moment';
+  if (state === 'failed') return <span className="font-semibold text-error">Not saved yet. Trying again.</span>;
+  if (state === 'conflict') return <span className="font-semibold text-error">Not saved</span>;
+  return savedAt ? `Saved at ${formatTime(savedAt)}` : 'Notes save by themselves';
+};
+
+export const EncounterEditor = ({ encounter, onReload }) => {
   const navigate = useNavigate();
   const { run, busy, isBusy } = useAction();
   const { _id: encounterId, patientId: patient } = encounter;
 
   const [status, setStatus] = useState(encounter.status);
   const [notes, setNotes] = useState(() => toNotes(encounter));
-  const [savedNotes, setSavedNotes] = useState(() => JSON.stringify(toNotes(encounter)));
   const [summary, setSummary] = useState(encounter.aiSummary);
   const [medications, setMedications] = useState([{ ...EMPTY_MEDICATION }]);
   const [advice, setAdvice] = useState('');
   const [dialog, setDialog] = useState(null); // 'complete' | 'leave'
+  const { withId, done } = useRequestId();
+  const revision = useRef(encounter.revision ?? 0);
 
   const issued = useApi(['encounter-prescriptions', encounterId], () => prescriptionApi.list({ encounterId }));
   const orderedLabs = useApi(['encounter-labs', encounterId], () => labApi.list({ encounterId }));
 
   const isSigned = status !== 'draft';
   const newMedications = medications.filter((medicine) => !isBlank(medicine));
-  const hasUnsavedNotes = !isSigned && JSON.stringify(notes) !== savedNotes;
-  const hasUnsavedWork = hasUnsavedNotes || newMedications.length > 0;
+  const saveNotes = useCallback(
+    async (content, { isAutosave }) => {
+      const saved = await encounterApi.saveDraft(encounterId, {
+        ...content,
+        revision: revision.current,
+        isAutosave,
+      });
+      revision.current = saved.revision;
+    },
+    [encounterId]
+  );
+  const autosave = useAutosave(notes, saveNotes, { enabled: !isSigned });
+  const hasUnsavedWork = autosave.isDirty || newMedications.length > 0;
 
   useEffect(() => {
     if (!hasUnsavedWork) return undefined;
@@ -76,18 +98,16 @@ export const EncounterEditor = ({ encounter }) => {
 
   const updateNotes = (changes) => setNotes((previous) => ({ ...previous, ...changes }));
 
-  const saveNotes = async () => {
-    await encounterApi.saveDraft(encounterId, notes);
-    setSavedNotes(JSON.stringify(notes));
-  };
-
   const issuePrescription = async () => {
-    await prescriptionApi.create({
-      encounterId,
-      patientId: patient._id,
-      medications: newMedications,
-      generalInstructions: advice,
-    });
+    await prescriptionApi.create(
+      withId({
+        encounterId,
+        patientId: patient._id,
+        medications: newMedications,
+        generalInstructions: advice,
+      })
+    );
+    done();
     // Cleared straight away so that nothing below can ever issue the same medicines twice.
     setMedications([{ ...EMPTY_MEDICATION }]);
     setAdvice('');
@@ -95,16 +115,22 @@ export const EncounterEditor = ({ encounter }) => {
   };
 
   const generateSummary = async () => {
-    await saveNotes();
+    await autosave.flush();
     setSummary(await encounterApi.generateSummary(encounterId));
   };
 
   const completeVisit = async () => {
-    await saveNotes();
+    await autosave.flush();
     if (newMedications.length > 0) await issuePrescription();
-    await encounterApi.finalize(encounterId);
+    await encounterApi.finalize(encounterId, revision.current);
     setStatus('finalized');
     navigate('/doctor/dashboard');
+  };
+
+  /** Continues from the newer version on the server, keeping what is on this screen. */
+  const keepMine = async () => {
+    revision.current = (await encounterApi.getByAppointment(encounter.appointmentId)).revision ?? 0;
+    autosave.resume();
   };
 
   const canPrescribe = newMedications.length > 0 && !newMedications.some(isUnfinished);
@@ -191,17 +217,9 @@ export const EncounterEditor = ({ encounter }) => {
       {!isSigned && (
         <div className="sticky bottom-0 z-20 -mx-4 mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-surface-container-high bg-surface-container-lowest px-4 py-3 shadow-raised sm:-mx-6 sm:px-6">
           <p role="status" className="mr-auto text-sm text-on-surface-variant">
-            {hasUnsavedNotes ? 'You have unsaved notes' : 'Notes saved'}
+            <SaveStatus state={autosave.state} savedAt={autosave.savedAt} />
             {newMedications.length > 0 && `, ${plural(newMedications.length, 'medicine')} not issued yet`}
           </p>
-          <Button
-            variant="outline"
-            disabled={!hasUnsavedNotes || isBusy}
-            isLoading={busy === 'save'}
-            onClick={() => run(saveNotes, { key: 'save', success: 'Notes saved.' })}
-          >
-            Save notes
-          </Button>
           <Button variant="success" icon="draw" disabled={isBusy} onClick={() => setDialog('complete')}>
             {newMedications.length > 0 ? 'Prescribe and complete visit' : 'Sign and complete visit'}
           </Button>
@@ -245,6 +263,19 @@ export const EncounterEditor = ({ encounter }) => {
           )}
         </ConfirmDialog>
       )}
+      {autosave.state === 'conflict' && (
+        <ConfirmDialog
+          title="These notes were changed somewhere else"
+          confirmLabel="Keep my version"
+          cancelLabel="Load the other version"
+          isLoading={isBusy}
+          onClose={onReload}
+          onConfirm={() => run(keepMine)}
+        >
+          <p>Another tab or person saved different notes for this visit while you were writing.</p>
+          <p>Keeping your version replaces theirs. Loading theirs discards what you typed since your last save.</p>
+        </ConfirmDialog>
+      )}
       {dialog === 'leave' && (
         <ConfirmDialog
           title="Leave without saving?"
@@ -253,7 +284,7 @@ export const EncounterEditor = ({ encounter }) => {
           onClose={() => setDialog(null)}
           onConfirm={() => navigate('/doctor/dashboard')}
         >
-          <p>Notes you have not saved, and medicines you have not issued, will be lost.</p>
+          <p>Your last few seconds of notes, and medicines you have not issued, will be lost.</p>
         </ConfirmDialog>
       )}
     </>

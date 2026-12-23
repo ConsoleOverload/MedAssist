@@ -73,6 +73,10 @@
   dialog::backdrop {
     background: rgb(var(--color-on-background) / 0.45);
   }
+
+  dialog.opaque-backdrop::backdrop {
+    background: rgb(var(--color-surface));
+  }
 }
 
 @layer components {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { billingApi } from '../../api/index.js';
 import { Button, Input, Modal, Select } from '../../components/ui/index.js';
 import { useAction } from '../../hooks/useAction.js';
+import { useRequestId } from '../../hooks/useRequestId.js';
 import { fullName, money } from '../../utils/format.js';
 
 const METHOD_OPTIONS = [
@@ -14,6 +15,7 @@ const METHOD_OPTIONS = [
 
 export const PaymentModal = ({ invoice, onClose, onPaid }) => {
   const { run, isBusy } = useAction();
+  const { withId } = useRequestId();
   const [amount, setAmount] = useState(String(invoice.balanceAmount));
   const [method, setMethod] = useState('');
   const [reference, setReference] = useState('');
@@ -35,11 +37,10 @@ export const PaymentModal = ({ invoice, onClose, onPaid }) => {
     let updated;
     const isDone = await run(
       async () => {
-        updated = await billingApi.recordPayment(invoice._id, {
-          amount: value,
-          method,
-          transactionReference: reference,
-        });
+        updated = await billingApi.recordPayment(
+          invoice._id,
+          withId({ amount: value, method, transactionReference: reference })
+        );
       },
       { success: `Payment of ${money(value)} recorded.` }
     );

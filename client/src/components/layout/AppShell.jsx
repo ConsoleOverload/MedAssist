@@ -1,15 +1,18 @@
 import clsx from 'clsx';
 import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { PageLoader } from '../ui/index.js';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 import { Sidebar } from './Sidebar.jsx';
+import { SignInAgainDialog } from './SignInAgainDialog.jsx';
 import { TopNav } from './TopNav.jsx';
 
 export const AppShell = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const { pathname } = useLocation();
+  const { hasExpired } = useAuth();
 
   useEffect(() => {
     setIsMobileOpen(false);
@@ -40,6 +43,7 @@ export const AppShell = () => {
           </ErrorBoundary>
         </main>
       </div>
+      {hasExpired && <SignInAgainDialog />}
     </>
   );
 };

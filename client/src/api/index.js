@@ -36,7 +36,7 @@ export const appointmentApi = {
 export const encounterApi = {
   getByAppointment: (appointmentId) => api.get(`/encounters/appointment/${appointmentId}`),
   saveDraft: (id, data) => api.put(`/encounters/${id}/draft`, data),
-  finalize: (id) => api.post(`/encounters/${id}/finalize`),
+  finalize: (id, revision) => api.post(`/encounters/${id}/finalize`, { revision }),
   generateSummary: (id) => api.post(`/encounters/${id}/ai-summary`),
   approveSummary: (id, approvedText) => api.post(`/encounters/${id}/ai-summary/approve`, { approvedText }),
 };

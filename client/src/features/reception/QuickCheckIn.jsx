@@ -5,12 +5,14 @@ import { PatientPicker } from '../../components/shared/PatientPicker.jsx';
 import { Button, Card, Input, Select, buttonClass } from '../../components/ui/index.js';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
+import { useRequestId } from '../../hooks/useRequestId.js';
 import { doctorName, fullName, todayISO } from '../../utils/format.js';
 
 /** Registers a walk-in: books today's visit, checks the patient in and assigns a token. */
 export const QuickCheckIn = ({ onCheckedIn }) => {
   const doctors = useApi('doctors', doctorApi.list);
   const { run, isBusy } = useAction();
+  const { withId, done } = useRequestId();
   const [patient, setPatient] = useState(null);
   const [doctorId, setDoctorId] = useState('');
   const [reason, setReason] = useState('');
@@ -27,16 +29,19 @@ export const QuickCheckIn = ({ onCheckedIn }) => {
 
     const isDone = await run(
       () =>
-        appointmentApi.book({
-          patientId: patient._id,
-          doctorId,
-          appointmentDate: todayISO(),
-          reason: reason || 'Walk-in consultation',
-          status: 'arrived',
-        }),
+        appointmentApi.book(
+          withId({
+            patientId: patient._id,
+            doctorId,
+            appointmentDate: todayISO(),
+            reason: reason || 'Walk-in consultation',
+            status: 'arrived',
+          })
+        ),
       { success: (visit) => `${fullName(patient)} is checked in. Token ${visit.queueNumber}.` }
     );
     if (isDone) {
+      done();
       setPatient(null);
       setReason('');
       onCheckedIn();

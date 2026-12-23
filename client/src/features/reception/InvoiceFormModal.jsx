@@ -4,6 +4,7 @@ import { PatientPicker } from '../../components/shared/PatientPicker.jsx';
 import { Alert, Button, IconButton, Input, Modal, Select } from '../../components/ui/index.js';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
+import { useRequestId } from '../../hooks/useRequestId.js';
 import { money } from '../../utils/format.js';
 
 const CATEGORY_OPTIONS = [
@@ -26,6 +27,7 @@ const lineTotal = ({ quantity, unitPrice }) => (Number(quantity) || 0) * (Number
 export const InvoiceFormModal = ({ onClose, onCreated }) => {
   const services = useApi('services', catalogApi.listServices);
   const { run, isBusy } = useAction();
+  const { withId } = useRequestId();
   const [patient, setPatient] = useState(null);
   const [lines, setLines] = useState(() => [newLine()]);
   const [discount, setDiscount] = useState('');
@@ -59,16 +61,18 @@ export const InvoiceFormModal = ({ onClose, onCreated }) => {
 
     return run(
       () =>
-        billingApi.create({
-          patientId: patient._id,
-          items: lines.map(({ description, category, quantity, unitPrice }) => ({
-            description,
-            category,
-            quantity,
-            unitPrice,
-          })),
-          discount,
-        }),
+        billingApi.create(
+          withId({
+            patientId: patient._id,
+            items: lines.map(({ description, category, quantity, unitPrice }) => ({
+              description,
+              category,
+              quantity,
+              unitPrice,
+            })),
+            discount,
+          })
+        ),
       {
         success: (invoice) => `Invoice ${invoice.invoiceNumber} created.`,
         onError: (error) => {

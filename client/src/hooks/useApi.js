@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { subscribe } from '../utils/refreshBus.js';
 
 /**
  * Loads data and keeps it fresh.
@@ -42,6 +43,8 @@ export const useApi = (key, fetcher, { pollMs } = {}) => {
       latestRequest.current += 1;
     };
   }, [load]);
+
+  useEffect(() => subscribe((topic) => topic === '*' && load()), [load]);
 
   useEffect(() => {
     if (!pollMs) return undefined;

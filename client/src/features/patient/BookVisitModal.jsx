@@ -3,10 +3,12 @@ import { appointmentApi } from '../../api/index.js';
 import { SlotPicker } from '../../components/shared/SlotPicker.jsx';
 import { Button, Input, Modal } from '../../components/ui/index.js';
 import { useAction } from '../../hooks/useAction.js';
+import { useRequestId } from '../../hooks/useRequestId.js';
 import { formatDay, todayISO } from '../../utils/format.js';
 
 export const BookVisitModal = ({ onClose, onBooked }) => {
   const { run, isBusy } = useAction();
+  const { withId } = useRequestId();
   const [slot, setSlot] = useState({ doctorId: '', date: todayISO(), startTime: '' });
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState({});
@@ -24,12 +26,14 @@ export const BookVisitModal = ({ onClose, onBooked }) => {
 
     const isDone = await run(
       () =>
-        appointmentApi.book({
-          doctorId: slot.doctorId,
-          appointmentDate: slot.date,
-          startTime: slot.startTime,
-          reason,
-        }),
+        appointmentApi.book(
+          withId({
+            doctorId: slot.doctorId,
+            appointmentDate: slot.date,
+            startTime: slot.startTime,
+            reason,
+          })
+        ),
       {
         success: `Your visit is booked for ${formatDay(slot.date)} at ${slot.startTime}.`,
         onError: (error) => {

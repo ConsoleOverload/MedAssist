@@ -6,12 +6,14 @@ import { SlotPicker } from '../../components/shared/SlotPicker.jsx';
 import { Button, Card, Input, PageHeader, Select } from '../../components/ui/index.js';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
+import { useRequestId } from '../../hooks/useRequestId.js';
 import { formatDay, fullName, money, todayISO } from '../../utils/format.js';
 
 export const AppointmentBooking = () => {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const { run, isBusy } = useAction();
+  const { withId } = useRequestId();
 
   // The chosen patient lives in the address (?patient=ID), so search and registration can link here.
   const patientId = params.get('patient');
@@ -41,14 +43,16 @@ export const AppointmentBooking = () => {
 
     const isDone = await run(
       () =>
-        appointmentApi.book({
-          patientId,
-          doctorId: slot.doctorId,
-          appointmentDate: slot.date,
-          startTime: slot.startTime,
-          serviceId,
-          reason,
-        }),
+        appointmentApi.book(
+          withId({
+            patientId,
+            doctorId: slot.doctorId,
+            appointmentDate: slot.date,
+            startTime: slot.startTime,
+            serviceId,
+            reason,
+          })
+        ),
       {
         success: (visit) =>
           `Booked ${fullName(patient.data)} for ${formatDay(slot.date)} at ${slot.startTime} (${visit.appointmentNumber}).`,

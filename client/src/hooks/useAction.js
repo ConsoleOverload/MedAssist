@@ -24,7 +24,8 @@ export const useAction = () => {
         if (message) toast.success(message);
         return true;
       } catch (error) {
-        if (!onError?.(error)) toast.error(error.message);
+        // After 401 the sign-in dialog is already explaining what happened.
+        if (error.status !== 401 && !onError?.(error)) toast.error(error.message);
         return false;
       } finally {
         isRunning.current = false;
