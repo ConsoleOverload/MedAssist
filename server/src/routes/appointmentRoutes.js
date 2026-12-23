@@ -1,5 +1,4 @@
 import express from 'express';
-import { ROLES } from '../constants/index.js';
 import {
   bookAppointment,
   getWaitingQueue,
@@ -8,7 +7,7 @@ import {
 } from '../controllers/appointmentController.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticate } from '../middleware/auth.js';
-import { authorize } from '../middleware/rbac.js';
+import { can } from '../middleware/rbac.js';
 import { validate } from '../middleware/validate.js';
 import {
   appointmentListQuery,
@@ -24,25 +23,25 @@ router.use(authenticate);
 
 router.get(
   '/',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST, ROLES.PATIENT),
+  can('visits.view'),
   validate({ query: appointmentListQuery }),
   asyncHandler(listAppointments)
 );
 router.get(
   '/queue',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST),
+  can('visits.queue'),
   validate({ query: queueQuery }),
   asyncHandler(getWaitingQueue)
 );
 router.post(
   '/book',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST, ROLES.PATIENT),
+  can('visits.book'),
   validate({ body: bookAppointmentBody }),
   asyncHandler(bookAppointment)
 );
 router.patch(
   '/:id/status',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST, ROLES.PATIENT),
+  can('visits.changeStatus'),
   validate({ params: idParams, body: appointmentStatusBody }),
   asyncHandler(updateAppointmentStatus)
 );

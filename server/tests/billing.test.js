@@ -100,14 +100,13 @@ describe('Billing and registration', () => {
     assert.deepEqual(body.data.map((p) => p.mrn), ['MRN-10021']);
   });
 
-  test('admin KPIs come from the database, and admins can open both desks', async () => {
+  test('admin figures come from the database and contain no patients', async () => {
     const { body } = await api.request('GET', '/dashboard/stats', { as: 'admin' });
     const { arrivedQueue, inConsultation, completedToday, totalRevenue } = body.data.kpis;
     assert.deepEqual([arrivedQueue, inConsultation, completedToday], [1, 1, 0]);
     assert.ok(totalRevenue >= 180);
-    const doctorView = await api.request('GET', '/dashboard/stats?view=doctor', { as: 'admin' });
-    assert.equal(doctorView.body.data.todayAppointments.length, 4);
-    const deskView = await api.request('GET', '/dashboard/stats?view=receptionist', { as: 'admin' });
-    assert.equal(deskView.body.data.waitingQueue.length, 2);
+    const sterling = body.data.workload.find((row) => row.doctor.licenseNumber === 'MD-884910');
+    assert.deepEqual([sterling.booked, sterling.waiting, sterling.inConsultation], [1, 1, 1]);
+    assert.doesNotMatch(JSON.stringify(body), /MRN-|Pendelton/);
   });
 });

@@ -1,5 +1,4 @@
 import express from 'express';
-import { ROLES } from '../constants/index.js';
 import {
   createInvoice,
   getInvoiceById,
@@ -8,7 +7,7 @@ import {
 } from '../controllers/billingController.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticate } from '../middleware/auth.js';
-import { authorize } from '../middleware/rbac.js';
+import { can } from '../middleware/rbac.js';
 import { validate } from '../middleware/validate.js';
 import {
   createInvoiceBody,
@@ -23,25 +22,25 @@ router.use(authenticate);
 
 router.get(
   '/',
-  authorize(ROLES.ADMIN, ROLES.RECEPTIONIST, ROLES.PATIENT),
+  can('billing.view'),
   validate({ query: invoiceListQuery }),
   asyncHandler(listInvoices)
 );
 router.get(
   '/:id',
-  authorize(ROLES.ADMIN, ROLES.RECEPTIONIST, ROLES.PATIENT),
+  can('billing.view'),
   validate({ params: idParams }),
   asyncHandler(getInvoiceById)
 );
 router.post(
   '/',
-  authorize(ROLES.ADMIN, ROLES.RECEPTIONIST),
+  can('billing.manage'),
   validate({ body: createInvoiceBody }),
   asyncHandler(createInvoice)
 );
 router.post(
   '/:id/payments',
-  authorize(ROLES.ADMIN, ROLES.RECEPTIONIST),
+  can('billing.manage'),
   validate({ params: idParams, body: recordPaymentBody }),
   asyncHandler(recordPayment)
 );

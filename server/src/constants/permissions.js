@@ -1,0 +1,109 @@
+import { ROLES } from './index.js';
+
+const { ADMIN, DOCTOR, RECEPTIONIST, LAB_TECHNICIAN, PATIENT } = ROLES;
+
+/**
+ * Who may do what. This is the only place where access is decided: routes ask for a permission
+ * by name, and administrators see this same list under Staff > What each role can do.
+ *
+ * `roles` may do it for any record. `own` may do it only for records that belong to them,
+ * which the controllers enforce as part of the database query.
+ */
+export const PERMISSIONS = Object.freeze({
+  // Front desk
+  'patients.register': { group: 'Front desk', label: 'Register new patients', roles: [RECEPTIONIST] },
+  'patients.find': { group: 'Front desk', label: 'Search for patients', roles: [RECEPTIONIST, DOCTOR] },
+  'patients.view': {
+    group: 'Front desk',
+    label: 'See contact and insurance details',
+    roles: [RECEPTIONIST, DOCTOR],
+    own: [PATIENT],
+  },
+  'patients.update': {
+    group: 'Front desk',
+    label: 'Update patient details',
+    roles: [RECEPTIONIST, DOCTOR],
+  },
+  'visits.book': { group: 'Front desk', label: 'Book visits', roles: [RECEPTIONIST], own: [PATIENT] },
+  'visits.view': {
+    group: 'Front desk',
+    label: 'See the schedule',
+    roles: [RECEPTIONIST, DOCTOR],
+    own: [PATIENT],
+  },
+  'visits.queue': { group: 'Front desk', label: 'See the waiting room', roles: [RECEPTIONIST, DOCTOR] },
+  'visits.changeStatus': {
+    group: 'Front desk',
+    label: 'Move visits along, or cancel them',
+    roles: [RECEPTIONIST, DOCTOR],
+    own: [PATIENT],
+  },
+  'billing.manage': {
+    group: 'Front desk',
+    label: 'Create invoices and record payments',
+    roles: [RECEPTIONIST],
+  },
+  'billing.view': { group: 'Front desk', label: 'See invoices', roles: [RECEPTIONIST], own: [PATIENT] },
+
+  // Clinical care
+  'history.view': { group: 'Clinical care', label: 'See medical history', roles: [DOCTOR], own: [PATIENT] },
+  'visits.write': { group: 'Clinical care', label: 'Write and sign visit notes', roles: [DOCTOR] },
+  'prescriptions.issue': { group: 'Clinical care', label: 'Issue prescriptions', roles: [DOCTOR] },
+  'prescriptions.view': {
+    group: 'Clinical care',
+    label: 'See prescriptions',
+    roles: [DOCTOR],
+    own: [PATIENT],
+  },
+
+  // Laboratory
+  'lab.order': { group: 'Laboratory', label: 'Order lab tests', roles: [DOCTOR] },
+  'lab.process': {
+    group: 'Laboratory',
+    label: 'Collect samples and enter results',
+    roles: [LAB_TECHNICIAN],
+  },
+  'lab.sign': {
+    group: 'Laboratory',
+    label: 'Verify results and release them to the patient',
+    roles: [DOCTOR],
+  },
+  'lab.view': {
+    group: 'Laboratory',
+    label: 'See lab orders and reports',
+    roles: [LAB_TECHNICIAN, DOCTOR],
+    own: [PATIENT],
+  },
+
+  // Administration
+  'staff.manage': { group: 'Administration', label: 'Create and deactivate accounts', roles: [ADMIN] },
+  'catalog.manage': {
+    group: 'Administration',
+    label: 'Set departments, services and fees',
+    roles: [ADMIN],
+  },
+  'schedules.manage': {
+    group: 'Administration',
+    label: "Set doctors' working hours",
+    roles: [ADMIN],
+    own: [DOCTOR],
+  },
+  'audit.view': { group: 'Administration', label: 'Read the audit trail', roles: [ADMIN] },
+
+  // Shared reference data
+  'doctors.view': {
+    group: 'Everyone',
+    label: 'See doctors and their free times',
+    roles: [ADMIN, DOCTOR, RECEPTIONIST, PATIENT],
+  },
+  'catalog.view': {
+    group: 'Everyone',
+    label: 'See departments, services and fees',
+    roles: [ADMIN, DOCTOR, RECEPTIONIST, LAB_TECHNICIAN, PATIENT],
+  },
+});
+
+export const isAllowed = (role, permission) => {
+  const { roles, own = [] } = PERMISSIONS[permission];
+  return roles.includes(role) || own.includes(role);
+};

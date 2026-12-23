@@ -1,5 +1,4 @@
 import express from 'express';
-import { ROLES } from '../constants/index.js';
 import {
   approveAISummary,
   finalizeEncounter,
@@ -9,7 +8,7 @@ import {
 } from '../controllers/encounterController.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticate } from '../middleware/auth.js';
-import { authorize } from '../middleware/rbac.js';
+import { can } from '../middleware/rbac.js';
 import { validate } from '../middleware/validate.js';
 import {
   appointmentParams,
@@ -20,7 +19,7 @@ import { idParams } from '../validators/common.js';
 
 const router = express.Router();
 
-router.use(authenticate, authorize(ROLES.ADMIN, ROLES.DOCTOR));
+router.use(authenticate, can('visits.write'));
 
 router.get(
   '/appointment/:appointmentId',

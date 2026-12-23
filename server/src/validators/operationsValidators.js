@@ -72,8 +72,4 @@ export const auditListQuery = listQuery({
   outcome: optional(oneOf('Outcome', AUDIT_OUTCOMES)),
 });
 
-export const dashboardQuery = z.object({
-  view: optional(oneOf('View', ['doctor', 'receptionist'])),
-});
-
 export const notificationParams = z.object({ id: z.union([z.literal('all'), objectId()]) });

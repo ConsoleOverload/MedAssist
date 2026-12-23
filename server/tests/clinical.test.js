@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { nextWeekday, useTestServer } from './helpers.js';
+import { ACCOUNTS, nextWeekday, useTestServer } from './helpers.js';
 import { Appointment } from '../src/models/Appointment.js';
 import { Doctor } from '../src/models/Doctor.js';
 import { LaboratoryOrder } from '../src/models/LaboratoryOrder.js';
 import { Patient } from '../src/models/Patient.js';
+import { User } from '../src/models/User.js';
 
 describe('Lab lifecycle', () => {
   const api = useTestServer();
@@ -31,7 +32,17 @@ describe('Lab lifecycle', () => {
     assert.equal(await step('labTech', 'POST', 'enter-results', { results }), 200);
     assert.equal((await LaboratoryOrder.findById(created.body.data._id)).results[0].flag, 'critical');
 
-    assert.equal(await step('labTech', 'PATCH', 'verify'), 403); // entered these results
+    // The ordering doctor is told that it is their turn, and that the result is critical.
+    const inbox = await api.request('GET', '/notifications', { as: 'doctor' });
+    assert.equal(inbox.body.data.notifications[0].title, 'Critical lab result to sign');
+
+    assert.equal(await step('labTech', 'PATCH', 'verify'), 403); // signing belongs to the doctor
+    // Nor may someone sign results they entered themselves before their role changed.
+    const doctorUser = await User.findOne({ email: ACCOUNTS.doctor[0] });
+    const { resultsEnteredBy } = await LaboratoryOrder.findById(created.body.data._id);
+    await LaboratoryOrder.updateOne({ _id: created.body.data._id }, { resultsEnteredBy: doctorUser._id });
+    assert.equal(await step('doctor', 'PATCH', 'verify'), 403);
+    await LaboratoryOrder.updateOne({ _id: created.body.data._id }, { resultsEnteredBy });
     assert.equal(await step('doctor', 'PATCH', 'release'), 409); // not verified yet
     assert.equal(await step('doctor', 'PATCH', 'verify'), 200);
 

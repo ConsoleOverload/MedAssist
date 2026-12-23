@@ -21,6 +21,24 @@ npm run dev                           # website on :3000, API on :5001
 starts a temporary MongoDB with the demo data already loaded (the first run downloads about 540 MB).
 Everything in it is lost when you stop it.
 
+## Who does what
+
+Each role has one workspace and one job. Nobody but the doctor handles clinical decisions.
+
+| Role | Workspace | Does | Does not |
+| :--- | :--- | :--- | :--- |
+| Receptionist | Front desk | Registers, books and checks in patients; takes payments | See medical history, prescriptions or results |
+| Doctor | Consulting room | Sees patients, writes notes, prescribes, orders tests, signs and releases results | Take payments or manage accounts |
+| Lab technician | Laboratory | Collects samples, runs tests, enters results | Sign results or send them to patients |
+| Administrator | Administration | Manages accounts, services and fees; reads the audit trail | Open medical records or treat patients |
+| Patient | My health | Books visits; sees their own prescriptions, reports and bills | See anyone else's records |
+
+A visit passes from one to the next: reception checks the patient in, the doctor sees them and orders
+tests, the lab enters results, and the doctor signs and releases them to the patient.
+
+The exact rules are in one file, `server/src/constants/permissions.js`. Administrators can read the
+same list in the app under Accounts and roles. Someone who does two jobs needs two accounts.
+
 ### Demo accounts
 
 Created by the seed, and offered as buttons on the sign-in page in development only.
@@ -49,7 +67,7 @@ Created by the seed, and offered as buttons on the sign-in page in development o
 
 ```
 server/src
-  routes/        URL, allowed roles, validator, controller
+  routes/        URL, permission needed, validator, controller
   validators/    what each request may contain (Zod); anything not listed is dropped
   controllers/   one function per endpoint
   services/      scheduling, lab lifecycle, numbering, sessions, dashboards, AI, audit
@@ -70,13 +88,13 @@ and `total`; failed validation adds `details` with one message per field.
 
 ## Rules the server enforces
 
-- **Roles.** Each route lists who may call it. The account is re-read on every request, so
+- **Roles.** Each route asks for a named permission from `permissions.js`. The account is re-read on every request, so
   deactivating someone takes effect at once. The last active administrator cannot be deactivated.
 - **Accounts.** Public sign-up creates patients only. Administrators create staff.
 - **Booking.** A unique index stops two active appointments for the same doctor, day and time.
 - **Lab results.** `ordered`, `sample_collected`, `processing`, `completed_pending_verification`,
-  `verified`, `released`, always in that order. Results are verified by someone other than the person
-  who entered them, and are locked from then on.
+  `verified`, `released`, always in that order. The lab does the first four and a doctor the last
+  two. Verified results are locked.
 - **Patient privacy.** Patients can only query their own records, only released and verified lab
   reports, and only signed visit notes.
 - **Audit trail.** Entries can be added and read, never changed or deleted through the app. The

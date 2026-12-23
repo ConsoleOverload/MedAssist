@@ -1,4 +1,9 @@
-import { APPOINTMENT_STATUS, APPOINTMENT_TRANSITIONS, ROLES } from '../constants/index.js';
+import {
+  APPOINTMENT_STATUS,
+  APPOINTMENT_STATUS_BY_ROLE,
+  APPOINTMENT_TRANSITIONS,
+  ROLES,
+} from '../constants/index.js';
 import { PATIENT_CLINICAL, withDoctor, withPatient } from '../constants/projections.js';
 import { Appointment } from '../models/Appointment.js';
 import { Doctor } from '../models/Doctor.js';
@@ -133,7 +138,7 @@ export const bookAppointment = async (req, res) => {
         ? `${patient.firstName} ${patient.lastName} has checked in (token ${appointment.queueNumber}).`
         : `${patient.firstName} ${patient.lastName} is booked for ${when}.`,
       type: 'appointment',
-      link: isWalkIn ? '/doctor/queue' : '/doctor/dashboard',
+      link: '/doctor/dashboard',
     }),
     notify({
       userId: patient.userId,
@@ -159,6 +164,13 @@ export const updateAppointmentStatus = async (req, res) => {
   const { status, cancellationReason } = req.body;
   const isPatient = req.user.role === ROLES.PATIENT;
 
+  if (!APPOINTMENT_STATUS_BY_ROLE[req.user.role].includes(status)) {
+    throw new AppError(
+      isPatient ? 'You can only cancel a visit. For other changes, contact the clinic.' : 'Your role does not include this action.',
+      403
+    );
+  }
+
   const filter = { _id: req.params.id };
   if (isPatient) filter.patientId = req.user.patientId ?? null;
 
@@ -166,8 +178,8 @@ export const updateAppointmentStatus = async (req, res) => {
   if (!appointment) throw notFound('Appointment');
 
   const previousStatus = appointment.status;
-  if (isPatient && (status !== CANCELLED || previousStatus !== BOOKED)) {
-    throw new AppError('You can only cancel an upcoming appointment. Please contact the clinic.', 403);
+  if (isPatient && previousStatus !== BOOKED) {
+    throw new AppError('This visit can no longer be cancelled. Please contact the clinic.', 409);
   }
   if (previousStatus === status) {
     return sendSuccess(res, appointment, `Appointment is already ${status}`);

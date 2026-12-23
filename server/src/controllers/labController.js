@@ -1,5 +1,6 @@
 import { LAB_STATUS, ROLES } from '../constants/index.js';
 import { withDoctor, withName, withPatient } from '../constants/projections.js';
+import { Doctor } from '../models/Doctor.js';
 import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
 import { Patient } from '../models/Patient.js';
 import { recordAudit } from '../services/auditService.js';
@@ -104,12 +105,23 @@ export const enterResults = async (req, res) => {
       resultsEnteredBy: req.user.userId,
     },
   });
+
+  const doctor = await Doctor.findById(order.doctorId).select('userId').lean();
+  const isCritical = results.some((result) => result.flag === 'critical');
+  await notify({
+    userId: doctor?.userId,
+    title: isCritical ? 'Critical lab result to sign' : 'Lab result to sign',
+    message: `${order.testName} (${order.orderNumber}) is ready for you to review.`,
+    type: 'lab',
+    link: '/doctor/results',
+  });
   await auditOrder(req, 'LAB_RESULTS_ENTERED', order, { parametersCount: results.length });
-  return sendSuccess(res, order, 'Results submitted for verification');
+  return sendSuccess(res, order, 'Results sent to the doctor to sign');
 };
 
 export const verifyResults = async (req, res) => {
   const { id } = req.params;
+  // Doctors do not enter results, but an account's role can change between the two steps.
   const enteredByMe = { _id: id, resultsEnteredBy: req.user.userId, status: LAB_STATUS.PENDING_VERIFICATION };
   if (await LaboratoryOrder.exists(enteredByMe)) {
     throw new AppError('Results must be verified by someone other than the person who entered them.', 403);

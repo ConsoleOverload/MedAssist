@@ -38,7 +38,7 @@ export const App = () => (
                 <Route element={<RequireAuth />}>
                   <Route element={<AppShell />}>
                     {Object.entries(AREAS).map(([path, Area]) => (
-                      <Route key={path} element={<RequireRole roles={AREA_ROLES[path]} />}>
+                      <Route key={path} element={<RequireRole role={AREA_ROLES[path]} />}>
                         <Route path={`${path}/*`} element={<Area />} />
                       </Route>
                     ))}

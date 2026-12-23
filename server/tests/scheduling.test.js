@@ -110,12 +110,12 @@ describe('Scheduling and the waiting room', () => {
 
   test('status changes follow the visit order', async () => {
     const { body } = await book('receptionist', { appointmentDate: MONDAY, startTime: '09:30' });
-    const change = async (status) =>
-      (await api.request('PATCH', `/appointments/${body.data._id}/status`, { as: 'doctor', body: { status } }))
-        .status;
+    const change = async (status, as = 'receptionist') =>
+      (await api.request('PATCH', `/appointments/${body.data._id}/status`, { as, body: { status } })).status;
+    assert.equal(await change('arrived', 'doctor'), 403); // checking in belongs to the front desk
     assert.equal(await change('completed'), 409);
     assert.equal(await change('arrived'), 200);
-    assert.equal(await change('in-consultation'), 200);
+    assert.equal(await change('in-consultation', 'doctor'), 200);
     assert.equal(await change('in-consultation'), 200); // repeating a step is harmless
     assert.equal(await change('completed'), 200);
     assert.equal(await change('arrived'), 409);

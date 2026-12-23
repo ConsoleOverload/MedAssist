@@ -10,8 +10,8 @@ export const authApi = {
 };
 
 export const dashboardApi = {
-  /** `view` lets an administrator load the doctor or receptionist desk. */
-  getStats: (view) => api.get('/dashboard/stats', { view }),
+  /** Returns the figures for the signed-in user's own role. */
+  getStats: () => api.get('/dashboard/stats'),
 };
 
 export const patientApi = {
@@ -29,7 +29,6 @@ export const doctorApi = {
 
 export const appointmentApi = {
   list: (params) => api.list('/appointments', params),
-  getQueue: () => api.get('/appointments/queue'),
   book: (data) => api.post('/appointments/book', data),
   updateStatus: (id, status, extra) => api.patch(`/appointments/${id}/status`, { status, ...extra }),
 };
@@ -71,6 +70,7 @@ export const notificationApi = {
 
 export const adminApi = {
   listUsers: (params) => api.list('/users', params),
+  listPermissions: () => api.get('/users/permissions'),
   createStaff: (data) => api.post('/users/staff', data),
   toggleUserStatus: (id) => api.patch(`/users/${id}/toggle-status`),
   listAuditLogs: (params) => api.list('/audit', params),

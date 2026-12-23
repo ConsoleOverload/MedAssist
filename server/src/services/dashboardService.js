@@ -35,19 +35,42 @@ const sumPayments = async (match = {}) => {
   return row?.total ?? 0;
 };
 
+/** Today's visits per doctor and status. Counts only: administrators do not see patients. */
+const getWorkloadByDoctor = async () => {
+  const [doctors, rows] = await Promise.all([
+    Doctor.find({ isActive: true })
+      .select(withDoctor.select)
+      .populate(withDoctor.populate)
+      .sort({ createdAt: 1 })
+      .lean(),
+    Appointment.aggregate([
+      { $match: { appointmentDate: dateOnlyRange() } },
+      { $group: { _id: { doctorId: '$doctorId', status: '$status' }, count: { $sum: 1 } } },
+    ]),
+  ]);
+  return doctors.map((doctor) => {
+    const count = (status) =>
+      rows.find(({ _id }) => _id.doctorId.equals(doctor._id) && _id.status === status)?.count ?? 0;
+    return {
+      _id: doctor._id,
+      doctor,
+      booked: count(BOOKED),
+      waiting: count(ARRIVED),
+      inConsultation: count(IN_CONSULTATION),
+      completed: count(COMPLETED),
+    };
+  });
+};
+
 export const getAdminDashboard = async () => {
-  const [totalPatients, today, activeDoctors, departments, totalRevenue, recentAppointments] =
+  const [totalPatients, today, activeDoctors, departments, totalRevenue, workload] =
     await Promise.all([
       Patient.countDocuments({ isActive: true }),
       countByStatus(Appointment, { appointmentDate: dateOnlyRange() }),
       Doctor.countDocuments({ isActive: true }),
       Department.countDocuments({ isActive: true }),
       sumPayments({ status: { $in: [INVOICE_STATUS.PAID, INVOICE_STATUS.PARTIALLY_PAID] } }),
-      Appointment.find()
-        .populate([withPatient(), withDoctor])
-        .sort({ createdAt: -1 })
-        .limit(10)
-        .lean(),
+      getWorkloadByDoctor(),
     ]);
 
   return {
@@ -62,7 +85,7 @@ export const getAdminDashboard = async () => {
       departments,
       totalRevenue,
     },
-    recentAppointments,
+    workload,
     system: {
       database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
       aiProvider: ENV.GEMINI_API_KEY ? 'Gemini' : 'Built-in',
@@ -70,9 +93,8 @@ export const getAdminDashboard = async () => {
   };
 };
 
-/** Doctors see their own day. Administrators have no doctor profile, so they see the whole clinic. */
 export const getDoctorDashboard = async ({ doctorId }) => {
-  const mine = doctorId ? { doctorId } : {};
+  const mine = { doctorId: doctorId ?? null };
   const pendingFilter = { ...mine, status: LAB_STATUS.PENDING_VERIFICATION };
 
   const [appointments, pendingApprovals, pendingLabVerifications, criticalLabs] = await Promise.all([

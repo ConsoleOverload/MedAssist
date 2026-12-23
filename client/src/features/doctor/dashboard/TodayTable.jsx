@@ -26,7 +26,7 @@ export const TodayTable = ({ visits, onOpen, busy }) => {
 
   return (
     <Card
-      title="Today's patients"
+      title="Schedule"
       icon="list_alt"
       flush
       action={

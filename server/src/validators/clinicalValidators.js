@@ -94,6 +94,7 @@ export const createPrescriptionBody = z.object({
 export const labListQuery = listQuery({
   status: optional(oneOf('Status', LAB_STATUSES)),
   priority: optional(oneOf('Priority', LAB_PRIORITIES)),
+  doctorId: optional(objectId('Doctor')),
   patientId: optional(objectId('Patient')),
   encounterId: optional(objectId('Encounter')),
   testCode: optionalText('Test code', 40),

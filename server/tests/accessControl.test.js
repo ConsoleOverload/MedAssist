@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { useTestServer } from './helpers.js';
+import { ALL_ROLES } from '../src/constants/index.js';
+import { PERMISSIONS, isAllowed } from '../src/constants/permissions.js';
 import { AuditLog } from '../src/models/AuditLog.js';
 import { Encounter } from '../src/models/Encounter.js';
 import { LaboratoryOrder } from '../src/models/LaboratoryOrder.js';
@@ -21,28 +23,74 @@ describe('Who can see and do what', () => {
     for (const path of paths) assert.equal((await api.request('GET', path)).status, 401, path);
   });
 
-  test('roles are kept to their own areas', async () => {
-    const denied = [
-      ['patient', 'GET', '/patients'],
-      ['patient', 'GET', '/users'],
-      ['patient', 'GET', '/audit'],
-      ['patient', 'GET', '/appointments/queue'],
-      ['patient', 'GET', `/encounters/appointment/${ID}`],
-      ['patient', 'PATCH', `/lab/${ID}/release`],
-      ['receptionist', 'GET', '/prescriptions'],
-      ['receptionist', 'GET', '/lab'],
-      ['receptionist', 'GET', `/patients/${ID}/timeline`],
-      ['receptionist', 'GET', `/encounters/appointment/${ID}`],
-      ['receptionist', 'GET', '/audit'],
-      ['labTech', 'GET', '/billing'],
-      ['labTech', 'GET', '/patients'],
-      ['labTech', 'GET', '/prescriptions'],
-      ['doctor', 'GET', '/billing'],
-      ['doctor', 'GET', '/users'],
-      ['doctor', 'PATCH', `/lab/${ID}/collect-sample`],
+  test('each role has one clear job', () => {
+    // Written out by hand on purpose: a change to who does what should have to be made twice.
+    const holders = (permission) => ALL_ROLES.filter((role) => isAllowed(role, permission)).sort();
+    assert.deepEqual(holders('visits.write'), ['doctor']);
+    assert.deepEqual(holders('prescriptions.issue'), ['doctor']);
+    assert.deepEqual(holders('lab.order'), ['doctor']);
+    assert.deepEqual(holders('lab.process'), ['lab_technician']);
+    assert.deepEqual(holders('lab.sign'), ['doctor']);
+    assert.deepEqual(holders('patients.register'), ['receptionist']);
+    assert.deepEqual(holders('billing.manage'), ['receptionist']);
+    assert.deepEqual(holders('staff.manage'), ['admin']);
+    assert.deepEqual(holders('audit.view'), ['admin']);
+    assert.deepEqual(holders('history.view'), ['doctor', 'patient']);
+  });
+
+  test('every endpoint is enforced for every role', async () => {
+    const endpoints = [
+      ['GET', '/patients', 'patients.find'],
+      ['POST', '/patients', 'patients.register'],
+      ['GET', `/patients/${ID}`, 'patients.view'],
+      ['PUT', `/patients/${ID}`, 'patients.update'],
+      ['GET', `/patients/${ID}/timeline`, 'history.view'],
+      ['GET', `/patients/${ID}/care-summary`, 'visits.write'],
+      ['GET', '/doctors', 'doctors.view'],
+      ['PUT', `/doctors/${ID}/availability`, 'schedules.manage'],
+      ['GET', '/appointments', 'visits.view'],
+      ['GET', '/appointments/queue', 'visits.queue'],
+      ['POST', '/appointments/book', 'visits.book'],
+      ['PATCH', `/appointments/${ID}/status`, 'visits.changeStatus'],
+      ['GET', `/encounters/appointment/${ID}`, 'visits.write'],
+      ['PUT', `/encounters/${ID}/draft`, 'visits.write'],
+      ['POST', `/encounters/${ID}/finalize`, 'visits.write'],
+      ['POST', `/encounters/${ID}/ai-summary`, 'visits.write'],
+      ['POST', `/encounters/${ID}/ai-summary/approve`, 'visits.write'],
+      ['GET', '/prescriptions', 'prescriptions.view'],
+      ['POST', '/prescriptions', 'prescriptions.issue'],
+      ['POST', `/prescriptions/${ID}/explain-ai`, 'prescriptions.view'],
+      ['GET', '/lab', 'lab.view'],
+      ['POST', '/lab', 'lab.order'],
+      ['PATCH', `/lab/${ID}/collect-sample`, 'lab.process'],
+      ['PATCH', `/lab/${ID}/start-processing`, 'lab.process'],
+      ['POST', `/lab/${ID}/enter-results`, 'lab.process'],
+      ['PATCH', `/lab/${ID}/verify`, 'lab.sign'],
+      ['PATCH', `/lab/${ID}/release`, 'lab.sign'],
+      ['GET', '/billing', 'billing.view'],
+      ['POST', '/billing', 'billing.manage'],
+      ['POST', `/billing/${ID}/payments`, 'billing.manage'],
+      ['GET', '/departments', 'catalog.view'],
+      ['POST', '/departments', 'catalog.manage'],
+      ['GET', '/services', 'catalog.view'],
+      ['PUT', `/services/${ID}`, 'catalog.manage'],
+      ['DELETE', `/services/${ID}`, 'catalog.manage'],
+      ['GET', '/users', 'staff.manage'],
+      ['GET', '/users/permissions', 'staff.manage'],
+      ['POST', '/users/staff', 'staff.manage'],
+      ['PATCH', `/users/${ID}/toggle-status`, 'staff.manage'],
+      ['GET', '/audit', 'audit.view'],
     ];
-    for (const [as, method, path] of denied) {
-      assert.equal((await api.request(method, path, { as })).status, 403, `${as} ${method} ${path}`);
+    const accounts = { admin: 'admin', doctor: 'doctor', receptionist: 'receptionist', labTech: 'lab_technician', patient: 'patient' };
+
+    for (const [as, role] of Object.entries(accounts)) {
+      for (const [method, path, permission] of endpoints) {
+        const { status } = await api.request(method, path, { as, body: method === 'GET' ? undefined : {} });
+        const isOwnOnly = PERMISSIONS[permission].own?.includes(role);
+        // ID belongs to nobody, so "own only" access may be refused there too.
+        if (isOwnOnly && path.includes(ID)) continue;
+        assert.equal(status === 403, !isAllowed(role, permission), `${role} ${method} ${path} -> ${status}`);
+      }
     }
   });
 

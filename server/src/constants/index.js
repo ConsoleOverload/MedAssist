@@ -39,6 +39,13 @@ export const APPOINTMENT_TRANSITIONS = Object.freeze({
   cancelled: [],
 });
 
+/** Which status changes each role may make; the order above still applies. */
+export const APPOINTMENT_STATUS_BY_ROLE = Object.freeze({
+  receptionist: ['arrived', 'in-consultation', 'completed', 'cancelled', 'no-show'],
+  doctor: ['in-consultation', 'completed', 'no-show'],
+  patient: ['cancelled'],
+});
+
 export const ENCOUNTER_STATUS = Object.freeze({
   DRAFT: 'draft',
   FINALIZED: 'finalized',

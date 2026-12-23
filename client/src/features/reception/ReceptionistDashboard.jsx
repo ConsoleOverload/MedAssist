@@ -17,7 +17,7 @@ const Token = ({ number }) => (
 );
 
 export const ReceptionistDashboard = () => {
-  const { data, loading, error, reload } = useApi('reception-desk', () => dashboardApi.getStats('receptionist'), {
+  const { data, loading, error, reload } = useApi('reception-desk', () => dashboardApi.getStats(), {
     pollMs: POLL_MS,
   });
   const { run, busy, isBusy } = useAction();
@@ -43,7 +43,7 @@ export const ReceptionistDashboard = () => {
 
   return (
     <>
-      <PageHeader title="Front desk" description="Check patients in and keep the queue moving." />
+      <PageHeader title="Check-in and queue" description="Check patients in, and send them to the doctor when it is their turn." />
 
       <div className="space-y-5">
         <QuickCheckIn onCheckedIn={reload} />

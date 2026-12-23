@@ -1,9 +1,7 @@
 import { dashboardApi } from '../../api/index.js';
-import { PatientCell } from '../../components/shared/PatientIdentity.jsx';
-import { Badge, Card, DataTable, PageHeader, StatCard, StatusPill } from '../../components/ui/index.js';
-import { APPOINTMENT_STATUS } from '../../constants/status.js';
+import { Badge, Card, DataTable, PageHeader, StatCard } from '../../components/ui/index.js';
 import { useApi } from '../../hooks/useApi.js';
-import { doctorName, formatDay, money } from '../../utils/format.js';
+import { doctorName, money } from '../../utils/format.js';
 
 export const AdminDashboard = () => {
   const { data, loading, error, reload } = useApi('admin-dashboard', () => dashboardApi.getStats(), { pollMs: 60000 });
@@ -39,33 +37,29 @@ export const AdminDashboard = () => {
           <StatCard key={stat.label} loading={loading} {...stat} />
         ))}
       </div>
-      <Card title="Latest appointments" icon="event" flush>
+      <Card title="Today by doctor" subtitle="Number of visits at each stage" icon="stethoscope" flush>
         <DataTable
-          rows={data?.recentAppointments}
+          rows={data?.workload}
           loading={loading}
           error={error}
           onRetry={reload}
-          empty={{ icon: 'event', title: 'No appointments yet' }}
+          empty={{ icon: 'stethoscope', title: 'No doctors yet', description: 'Add one under Accounts and roles.' }}
           columns={[
-            { header: 'Patient', render: (visit) => <PatientCell patient={visit.patientId} /> },
             {
               header: 'Doctor',
-              render: (visit) => (
+              render: ({ doctor }) => (
                 <>
-                  {doctorName(visit.doctorId)}
-                  <span className="block text-xs text-on-surface-variant">{visit.doctorId?.departmentId?.name}</span>
+                  <p className="font-semibold">{doctorName(doctor)}</p>
+                  <p className="text-xs text-on-surface-variant">
+                    {doctor.departmentId?.name}, {doctor.roomNumber}
+                  </p>
                 </>
               ),
             },
-            {
-              header: 'When',
-              render: (visit) => (
-                <>
-                  {formatDay(visit.appointmentDate)} <span className="data">{visit.startTime}</span>
-                </>
-              ),
-            },
-            { header: 'Status', render: (visit) => <StatusPill map={APPOINTMENT_STATUS} status={visit.status} /> },
+            { header: 'Not arrived', align: 'right', className: 'data', render: (row) => row.booked },
+            { header: 'Waiting', align: 'right', className: 'data', render: (row) => row.waiting },
+            { header: 'In consultation', align: 'right', className: 'data', render: (row) => row.inConsultation },
+            { header: 'Completed', align: 'right', className: 'data', render: (row) => row.completed },
           ]}
         />
       </Card>

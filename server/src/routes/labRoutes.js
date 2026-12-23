@@ -1,5 +1,4 @@
 import express from 'express';
-import { ROLES } from '../constants/index.js';
 import {
   collectSample,
   createLabOrder,
@@ -12,7 +11,7 @@ import {
 } from '../controllers/labController.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticate } from '../middleware/auth.js';
-import { authorize } from '../middleware/rbac.js';
+import { can } from '../middleware/rbac.js';
 import { validate } from '../middleware/validate.js';
 import {
   collectSampleBody,
@@ -26,51 +25,41 @@ const router = express.Router();
 
 router.use(authenticate);
 
-router.get(
-  '/',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.LAB_TECHNICIAN, ROLES.PATIENT),
-  validate({ query: labListQuery }),
-  asyncHandler(listLabOrders)
-);
-router.get(
-  '/:id',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.LAB_TECHNICIAN, ROLES.PATIENT),
-  validate({ params: idParams }),
-  asyncHandler(getLabOrderById)
-);
+router.get('/', can('lab.view'), validate({ query: labListQuery }), asyncHandler(listLabOrders));
+router.get('/:id', can('lab.view'), validate({ params: idParams }), asyncHandler(getLabOrderById));
 router.post(
   '/',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR),
+  can('lab.order'),
   validate({ body: createLabOrderBody }),
   asyncHandler(createLabOrder)
 );
 router.patch(
   '/:id/collect-sample',
-  authorize(ROLES.ADMIN, ROLES.LAB_TECHNICIAN),
+  can('lab.process'),
   validate({ params: idParams, body: collectSampleBody }),
   asyncHandler(collectSample)
 );
 router.patch(
   '/:id/start-processing',
-  authorize(ROLES.ADMIN, ROLES.LAB_TECHNICIAN),
+  can('lab.process'),
   validate({ params: idParams }),
   asyncHandler(startProcessing)
 );
 router.post(
   '/:id/enter-results',
-  authorize(ROLES.ADMIN, ROLES.LAB_TECHNICIAN),
+  can('lab.process'),
   validate({ params: idParams, body: enterResultsBody }),
   asyncHandler(enterResults)
 );
 router.patch(
   '/:id/verify',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.LAB_TECHNICIAN),
+  can('lab.sign'),
   validate({ params: idParams }),
   asyncHandler(verifyResults)
 );
 router.patch(
   '/:id/release',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.LAB_TECHNICIAN),
+  can('lab.sign'),
   validate({ params: idParams }),
   asyncHandler(releaseResults)
 );

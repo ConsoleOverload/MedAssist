@@ -1,5 +1,4 @@
 import express from 'express';
-import { ROLES } from '../constants/index.js';
 import {
   getDoctorById,
   getDoctorSlots,
@@ -8,7 +7,7 @@ import {
 } from '../controllers/doctorController.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticate } from '../middleware/auth.js';
-import { authorize } from '../middleware/rbac.js';
+import { can } from '../middleware/rbac.js';
 import { validate } from '../middleware/validate.js';
 import { availabilityBody, doctorListQuery, slotsQuery } from '../validators/scheduleValidators.js';
 import { idParams } from '../validators/common.js';
@@ -19,25 +18,25 @@ router.use(authenticate);
 
 router.get(
   '/',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST, ROLES.PATIENT),
+  can('doctors.view'),
   validate({ query: doctorListQuery }),
   asyncHandler(listDoctors)
 );
 router.get(
   '/:id',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST, ROLES.PATIENT),
+  can('doctors.view'),
   validate({ params: idParams }),
   asyncHandler(getDoctorById)
 );
 router.get(
   '/:id/slots',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST, ROLES.PATIENT),
+  can('doctors.view'),
   validate({ params: idParams, query: slotsQuery }),
   asyncHandler(getDoctorSlots)
 );
 router.put(
   '/:id/availability',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR),
+  can('schedules.manage'),
   validate({ params: idParams, body: availabilityBody }),
   asyncHandler(updateAvailability)
 );

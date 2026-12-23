@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { adminApi, catalogApi } from '../../api/index.js';
 import { Alert, Button, Input, Modal, Select } from '../../components/ui/index.js';
-import { ROLES, ROLE_LABELS, STAFF_ROLES } from '../../constants/roles.js';
+import { ROLES } from '../../constants/roles.js';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
 import { required, useForm } from '../../hooks/useForm.js';
 import { splitList } from '../../utils/format.js';
+import { RolePicker } from './RolePicker.jsx';
 
-const ROLE_OPTIONS = STAFF_ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }));
 const EMPTY_FORM = {
   name: '',
   email: '',
@@ -22,7 +22,7 @@ const EMPTY_FORM = {
 };
 
 export const AddStaffModal = ({ onClose, onAdded }) => {
-  const { bind, values, validate, showServerErrors } = useForm(EMPTY_FORM);
+  const { bind, values, errors, setValue, validate, showServerErrors } = useForm(EMPTY_FORM);
   const departments = useApi('departments', catalogApi.listDepartments);
   const { run, isBusy } = useAction();
   const [problem, setProblem] = useState('');
@@ -68,6 +68,7 @@ export const AddStaffModal = ({ onClose, onAdded }) => {
   return (
     <Modal
       title="Add a staff member"
+      size="lg"
       onClose={onClose}
       footer={
         <>
@@ -82,8 +83,10 @@ export const AddStaffModal = ({ onClose, onAdded }) => {
     >
       <form id="staff-form" onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
         {problem && <Alert className="sm:col-span-2">{problem}</Alert>}
+        <div className="sm:col-span-2">
+          <RolePicker value={values.role} error={errors.role} onChange={(role) => setValue('role', role)} />
+        </div>
         <Input label="Full name" required {...bind('name')} />
-        <Select label="Role" placeholder="Choose a role" options={ROLE_OPTIONS} required {...bind('role')} />
         <Input label="Email address" type="email" autoComplete="off" required {...bind('email')} />
         <Input
           label="Temporary password"

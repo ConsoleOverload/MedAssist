@@ -1,7 +1,7 @@
 import clsx from 'clsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ROLES, ROLE_LABELS } from '../../constants/roles.js';
+import { ROLES, ROLE_INFO } from '../../constants/roles.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useNotifications } from '../../context/NotificationContext.jsx';
 import { formatDateTime } from '../../utils/format.js';
@@ -120,7 +120,7 @@ const AccountMenu = () => {
   const { user, logout } = useAuth();
   return (
     <Popover
-      className="w-60"
+      className="w-72"
       trigger={(props) => (
         <button
           type="button"
@@ -140,7 +140,8 @@ const AccountMenu = () => {
           <div className="border-b border-surface-container px-4 py-3">
             <p className="truncate font-semibold">{user.name}</p>
             <p className="truncate text-xs text-on-surface-variant">{user.email}</p>
-            <p className="mt-1 text-xs text-on-surface-variant">{ROLE_LABELS[user.role]}</p>
+            <p className="mt-2 text-xs font-semibold">{ROLE_INFO[user.role].label}</p>
+            <p className="text-xs text-on-surface-variant">{ROLE_INFO[user.role].summary}</p>
           </div>
           <button
             type="button"
@@ -159,12 +160,12 @@ const AccountMenu = () => {
 export const TopNav = ({ onOpenMenu }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const isFrontDesk = [ROLES.RECEPTIONIST, ROLES.ADMIN].includes(user.role);
+  const isFrontDesk = user.role === ROLES.RECEPTIONIST;
   const canSearch = isFrontDesk || user.role === ROLES.DOCTOR;
 
   const openPatient = (patient) =>
     navigate(
-      user.role === ROLES.RECEPTIONIST
+      isFrontDesk
         ? `/receptionist/booking?patient=${patient._id}`
         : `/doctor/patients?patient=${patient._id}`
     );

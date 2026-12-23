@@ -1,5 +1,5 @@
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
-import { ROLE_HOME_PATHS } from '../../constants/roles.js';
+import { ROLE_HOME_PATHS, ROLE_INFO } from '../../constants/roles.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { EmptyState, ErrorState, PageLoader, buttonClass } from '../ui/index.js';
 
@@ -13,17 +13,18 @@ export const RequireAuth = () => {
   return <Outlet />;
 };
 
-export const RequireRole = ({ roles }) => {
+export const RequireRole = ({ role }) => {
   const { user } = useAuth();
-  if (roles.includes(user.role)) return <Outlet />;
+  if (user.role === role) return <Outlet />;
+  const mine = ROLE_INFO[user.role];
   return (
     <EmptyState
       icon="lock"
-      title="This page is not part of your workspace"
-      description="Your account does not have access to it. If you need it, ask your clinic administrator."
+      title={`This page belongs to the ${ROLE_INFO[role].label.toLowerCase()} role`}
+      description={`You are signed in as ${mine.label.toLowerCase()}, and your workspace is ${mine.workspace}.`}
       action={
         <Link to={ROLE_HOME_PATHS[user.role]} className={buttonClass()}>
-          Go to my workspace
+          Go to {mine.workspace}
         </Link>
       }
     />

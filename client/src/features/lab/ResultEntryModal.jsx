@@ -41,7 +41,7 @@ export const ResultEntryModal = ({ order, onClose, onDone }) => {
           })),
           technicianNotes: notes,
         }),
-      { success: 'Results sent for verification.' }
+      { success: 'Results sent to the doctor to sign.' }
     );
     if (isDone) onDone();
   };
@@ -58,7 +58,7 @@ export const ResultEntryModal = ({ order, onClose, onDone }) => {
             Cancel
           </Button>
           <Button type="submit" form="results-form" isLoading={isBusy}>
-            Send for verification
+            Send to the doctor
           </Button>
         </>
       }

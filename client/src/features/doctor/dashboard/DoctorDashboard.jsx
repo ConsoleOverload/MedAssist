@@ -29,7 +29,7 @@ const greeting = () => {
 
 export const DoctorDashboard = () => {
   const { user } = useAuth();
-  const dashboard = useApi('doctor-dashboard', () => dashboardApi.getStats('doctor'), { pollMs: POLL_MS });
+  const dashboard = useApi('doctor-dashboard', () => dashboardApi.getStats(), { pollMs: POLL_MS });
   const { openVisit, busy } = useOpenVisit();
 
   const visits = dashboard.data?.todayAppointments ?? [];
@@ -43,7 +43,7 @@ export const DoctorDashboard = () => {
   return (
     <>
       <PageHeader
-        title="Today"
+        title="Today's patients"
         description={`${greeting()}, ${user.name}. ${new Date().toLocaleDateString('en-US', {
           weekday: 'long',
           month: 'long',

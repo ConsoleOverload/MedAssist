@@ -823,14 +823,14 @@ export const loadDemoData = async () => {
       title: 'Patient Waiting in Queue',
       message: 'Clara Oswald (MRN-10022) has arrived and is waiting in the lobby (Queue #2).',
       type: 'appointment',
-      link: '/doctor/queue',
+      link: '/doctor/dashboard',
     },
     {
       userId: doctor1User._id,
       title: 'Laboratory Results Pending Verification',
       message: 'HbA1c results for Arthur Pendelton (MRN-10021) are ready for clinical review.',
       type: 'lab',
-      link: '/lab/queue',
+      link: '/doctor/results',
     },
     {
       userId: patientUser1._id,

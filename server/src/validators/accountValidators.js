@@ -31,6 +31,7 @@ export const registerBody = z.object({
 
 export const userListQuery = listQuery({
   role: optional(oneOf('Role', ALL_ROLES)),
+  type: optional(oneOf('Account type', ['staff', 'patient'])),
   search: optionalText('Search', 100),
 });
 

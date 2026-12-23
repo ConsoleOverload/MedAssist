@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import { Suspense, lazy } from 'react';
 import { NavLink } from 'react-router-dom';
 import { NAVIGATION } from '../../constants/navigation.js';
-import { ROLE_LABELS } from '../../constants/roles.js';
+import { ROLE_INFO } from '../../constants/roles.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { Icon } from '../ui/index.js';
 
@@ -19,6 +19,7 @@ const linkClass = ({ isActive }) =>
 
 export const Sidebar = ({ isCollapsed, onToggleCollapsed, isMobileOpen, onCloseMobile }) => {
   const { user } = useAuth();
+  const { label, workspace, icon } = ROLE_INFO[user.role];
   // On phones the sidebar always opens full width, whatever the desktop setting.
   const hideWhenCollapsed = isCollapsed && 'lg:hidden';
 
@@ -44,34 +45,29 @@ export const Sidebar = ({ isCollapsed, onToggleCollapsed, isMobileOpen, onCloseM
             <Icon name="local_hospital" />
           </span>
           <div className={clsx('min-w-0', hideWhenCollapsed)}>
-            <p className="font-semibold leading-tight">MedAssist</p>
-            <p className="truncate text-xs text-inverse-on-surface/70">{ROLE_LABELS[user.role]}</p>
+            <p className="text-lg font-semibold leading-tight">MedAssist</p>
           </div>
         </div>
 
-        <nav aria-label="Main" className="flex-1 space-y-5 overflow-y-auto px-3 py-3">
-          {NAVIGATION[user.role].map((section) => (
-            <div key={section.title}>
-              <p
-                className={clsx(
-                  'mb-1 px-3 text-xs font-semibold text-inverse-on-surface/60',
-                  hideWhenCollapsed
-                )}
-              >
-                {section.title}
-              </p>
-              <ul className="space-y-0.5">
-                {section.items.map((item) => (
-                  <li key={item.to}>
-                    <NavLink to={item.to} className={linkClass} title={isCollapsed ? item.label : undefined}>
-                      <Icon name={item.icon} />
-                      <span className={clsx('truncate', isCollapsed && 'lg:sr-only')}>{item.label}</span>
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        <div className="mx-3 mb-2 flex items-center gap-3 rounded-lg bg-surface-container-lowest/10 px-3 py-2.5">
+          <Icon name={icon} />
+          <div className={clsx('min-w-0', isCollapsed && 'lg:sr-only')}>
+            <p className="font-semibold leading-tight">{workspace}</p>
+            <p className="text-xs text-inverse-on-surface/70">Signed in as {label.toLowerCase()}</p>
+          </div>
+        </div>
+
+        <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 py-2">
+          <ul className="space-y-0.5">
+            {NAVIGATION[user.role].map((item) => (
+              <li key={item.to}>
+                <NavLink to={item.to} className={linkClass} title={isCollapsed ? item.label : undefined}>
+                  <Icon name={item.icon} />
+                  <span className={clsx('truncate', isCollapsed && 'lg:sr-only')}>{item.label}</span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
         </nav>
 
         <div className="shrink-0 space-y-2 border-t border-inverse-on-surface/15 p-3">

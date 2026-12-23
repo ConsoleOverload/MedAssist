@@ -16,9 +16,6 @@ const loaders = {
   [ROLES.PATIENT]: getPatientDashboard,
 };
 
-export const getDashboardStats = async (req, res) => {
-  // Administrators may open the doctor and reception desks, which need those desks' data.
-  const isAdminView = req.user.role === ROLES.ADMIN && req.query.view;
-  const role = isAdminView ? req.query.view : req.user.role;
-  return sendSuccess(res, await loaders[role](req.user));
-};
+/** Each role has exactly one dashboard. */
+export const getDashboardStats = async (req, res) =>
+  sendSuccess(res, await loaders[req.user.role](req.user));

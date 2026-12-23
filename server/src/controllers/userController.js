@@ -1,4 +1,5 @@
-import { ROLES } from '../constants/index.js';
+import { ROLES, STAFF_ROLES } from '../constants/index.js';
+import { PERMISSIONS } from '../constants/permissions.js';
 import { Doctor } from '../models/Doctor.js';
 import { User } from '../models/User.js';
 import { recordAudit } from '../services/auditService.js';
@@ -12,8 +13,9 @@ const LAST_ADMIN_MESSAGE = 'You cannot deactivate the last active administrator.
 const countActiveAdmins = () => User.countDocuments({ role: ROLES.ADMIN, isActive: true });
 
 export const listUsers = async (req, res) => {
-  const { role, search, page, limit } = req.query;
+  const { role, type, search, page, limit } = req.query;
   const filter = {};
+  if (type) filter.role = type === 'patient' ? ROLES.PATIENT : { $in: STAFF_ROLES };
   if (role) filter.role = role;
   if (search) {
     const regex = containsRegex(search);
@@ -35,6 +37,19 @@ export const listUsers = async (req, res) => {
   });
   return sendSuccess(res, items, 'Users retrieved', 200, meta);
 };
+
+/** The live permission list, so what administrators read always matches what is enforced. */
+export const listPermissions = async (req, res) =>
+  sendSuccess(
+    res,
+    Object.entries(PERMISSIONS).map(([key, { group, label, roles, own = [] }]) => ({
+      key,
+      group,
+      label,
+      roles,
+      own,
+    }))
+  );
 
 export const createStaff = async (req, res) => {
   const { name, email, password, role, phone, ...doctorFields } = req.body;

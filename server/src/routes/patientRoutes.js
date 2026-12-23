@@ -1,5 +1,4 @@
 import express from 'express';
-import { ROLES } from '../constants/index.js';
 import {
   createPatient,
   getPatientById,
@@ -10,7 +9,7 @@ import {
 } from '../controllers/patientController.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticate } from '../middleware/auth.js';
-import { authorize, requireOwnPatientRecord } from '../middleware/rbac.js';
+import { can, requireOwnPatientRecord } from '../middleware/rbac.js';
 import { validate } from '../middleware/validate.js';
 import {
   createPatientBody,
@@ -26,38 +25,38 @@ router.use(authenticate);
 
 router.get(
   '/',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST),
+  can('patients.find'),
   validate({ query: patientListQuery }),
   asyncHandler(listPatients)
 );
 router.post(
   '/',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST),
+  can('patients.register'),
   validate({ body: createPatientBody }),
   asyncHandler(createPatient)
 );
 router.get(
   '/:id',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST, ROLES.PATIENT),
+  can('patients.view'),
   validate({ params: idParams }),
   requireOwnPatientRecord,
   asyncHandler(getPatientById)
 );
 router.put(
   '/:id',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.RECEPTIONIST),
+  can('patients.update'),
   validate({ params: idParams, body: updatePatientBody }),
   asyncHandler(updatePatient)
 );
 router.get(
   '/:id/care-summary',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR),
+  can('visits.write'),
   validate({ params: idParams }),
   asyncHandler(getPatientCareSummary)
 );
 router.get(
   '/:id/timeline',
-  authorize(ROLES.ADMIN, ROLES.DOCTOR, ROLES.PATIENT),
+  can('history.view'),
   validate({ params: idParams, query: timelineQuery }),
   requireOwnPatientRecord,
   asyncHandler(getPatientTimeline)

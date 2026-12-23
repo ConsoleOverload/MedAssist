@@ -2,20 +2,20 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Badge, Button, Card, EmptyState } from '../../../components/ui/index.js';
 import { formatDateTime, fullName } from '../../../utils/format.js';
-import { ReviewResultsDrawer } from '../../lab/ReviewResultsDrawer.jsx';
+import { ReviewResultsDrawer } from '../ReviewResultsDrawer.jsx';
 
 /** Reports waiting for this doctor's signature (ABG, polysomnography and any other lab test). */
 export const PendingApprovals = ({ orders, total, onChanged }) => {
   const [reviewing, setReviewing] = useState(null);
   return (
     <Card
-      title="Pending approvals"
+      title="Lab results to sign"
       icon="draw"
       action={total > 0 && <Badge tone="attention">{total} to sign</Badge>}
       flush
     >
       {orders.length === 0 ? (
-        <EmptyState icon="task_alt" title="Nothing to sign" description="New results appear here when the lab enters them." />
+        <EmptyState icon="task_alt" title="Nothing to sign" description="Results appear here once the lab has entered them." />
       ) : (
         <ul className="divide-y divide-surface-container">
           {orders.map((order) => {
@@ -42,8 +42,8 @@ export const PendingApprovals = ({ orders, total, onChanged }) => {
         </ul>
       )}
       {total > orders.length && (
-        <Link to="/lab/queue" className="block border-t border-surface-container px-5 py-3 text-sm font-semibold text-secondary hover:underline">
-          See all {total} in the lab queue
+        <Link to="/doctor/results" className="block border-t border-surface-container px-5 py-3 text-sm font-semibold text-secondary hover:underline">
+          See all {total}
         </Link>
       )}
       {reviewing && (
