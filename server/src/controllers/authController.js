@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import bcrypt from 'bcrypt';
 import { ROLES } from '../constants/index.js';
 import { Patient } from '../models/Patient.js';
 import { User } from '../models/User.js';

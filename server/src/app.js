@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express from 'express';
@@ -43,6 +44,12 @@ export const createApp = () => {
       allowedHeaders: ['Content-Type', 'Authorization'],
     })
   );
+  app.use(
+    compression({
+      // Sign-in responses carry tokens, which should not share a compressed body with user input.
+      filter: (req, res) => !req.originalUrl.includes('/auth/') && compression.filter(req, res),
+    })
+  );
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(requestLogger);
@@ -58,6 +65,9 @@ export const createApp = () => {
 
   // In a single-server deployment, everything outside /api belongs to the React app.
   if (ENV.isProduction && fs.existsSync(CLIENT_DIST)) {
+    // Files in /assets have a content hash in their name, so they can be cached for good.
+    app.use('/assets', express.static(path.join(CLIENT_DIST, 'assets'), { immutable: true, maxAge: '1y' }));
+    app.use('/assets', (req, res) => sendError(res, 'Not found', 404));
     app.use(express.static(CLIENT_DIST));
     app.get('*', (req, res) => res.sendFile(path.join(CLIENT_DIST, 'index.html')));
   } else {

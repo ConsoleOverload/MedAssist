@@ -28,12 +28,18 @@ const nextInSeries = async (key, getCurrentMax = async () => 0) => {
   return (await increment()).seq;
 };
 
+/** Finds the highest existing number inside MongoDB instead of loading every record. */
 const highestSuffix = (model, field, prefix) => async () => {
-  const rows = await model
-    .find({ [field]: { $regex: `^${prefix}\\d+$` } })
-    .select(field)
-    .lean();
-  return rows.reduce((max, row) => Math.max(max, Number(row[field].slice(prefix.length))), 0);
+  const [row] = await model.aggregate([
+    { $match: { [field]: { $regex: `^${prefix}\\d+$` } } },
+    {
+      $group: {
+        _id: null,
+        max: { $max: { $toInt: { $substrBytes: [`$${field}`, prefix.length, -1] } } },
+      },
+    },
+  ]);
+  return row?.max ?? 0;
 };
 
 const dailyNumber = async (model, field, code, day = clinicDay()) => {

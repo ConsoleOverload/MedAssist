@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { BLOOD_GROUPS, GENDERS } from '../constants/index.js';
+import { buildSearchKeys } from '../services/patientSearchService.js';
 
 const patientSchema = new mongoose.Schema(
   {
@@ -73,6 +74,8 @@ const patientSchema = new mongoose.Schema(
         trim: true,
       },
     ],
+    // Derived from the fields above; see services/patientSearchService.js.
+    searchKeys: { type: [String], default: undefined, select: false },
     insuranceProvider: {
       type: String,
       default: '',
@@ -95,7 +98,11 @@ const patientSchema = new mongoose.Schema(
 
 patientSchema.index({ userId: 1 }, { sparse: true });
 patientSchema.index({ isActive: 1, createdAt: -1 });
-patientSchema.index({ lastName: 1, firstName: 1 });
+patientSchema.index({ searchKeys: 1 });
+
+patientSchema.pre('save', function setSearchKeys() {
+  this.searchKeys = buildSearchKeys(this);
+});
 
 patientSchema.virtual('fullName').get(function () {
   return `${this.firstName} ${this.lastName}`;

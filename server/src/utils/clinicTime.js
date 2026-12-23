@@ -5,16 +5,19 @@ import { ENV } from '../config/env.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+// Creating a formatter is slow, so one is shared.
+const clinicFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: ENV.CLINIC_TIMEZONE,
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
 const clinicParts = (instant) => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: ENV.CLINIC_TIMEZONE,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).formatToParts(instant);
+  const parts = clinicFormat.formatToParts(instant);
   return Object.fromEntries(parts.map(({ type, value }) => [type, value]));
 };
 

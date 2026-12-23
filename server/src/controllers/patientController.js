@@ -1,11 +1,11 @@
-import { AI_SUMMARY_STATUS, LAB_STATUS, ROLES, SIGNED_ENCOUNTER_STATUSES } from '../constants/index.js';
+import { AI_SUMMARY_STATUS, ROLES, SIGNED_ENCOUNTER_STATUSES } from '../constants/index.js';
 import {
   HIDDEN_FROM_RECEPTION,
   patientFieldsFor,
-  withDoctor,
   withoutClinicalFields,
 } from '../constants/projections.js';
 import { Appointment } from '../models/Appointment.js';
+import { Doctor } from '../models/Doctor.js';
 import { Encounter } from '../models/Encounter.js';
 import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
 import { Patient } from '../models/Patient.js';
@@ -13,9 +13,10 @@ import { Prescription } from '../models/Prescription.js';
 import { recordAudit } from '../services/auditService.js';
 import { getCareSummary } from '../services/careSummaryService.js';
 import { releasedToPatient } from '../services/labService.js';
+import { buildSearchKeys, patientSearchFilter } from '../services/patientSearchService.js';
 import { nextMrn } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
-import { containsRegex, paginate } from '../utils/query.js';
+import { paginate } from '../utils/query.js';
 import { sendSuccess } from '../utils/response.js';
 
 const withFullName = (patient) => ({ ...patient, fullName: `${patient.firstName} ${patient.lastName}` });
@@ -26,15 +27,7 @@ export const listPatients = async (req, res) => {
   const { search, page, limit } = req.query;
   const filter = { isActive: true };
 
-  if (search) {
-    // Every word must match somewhere, so "jane smith" finds first name + last name.
-    filter.$and = search.split(/\s+/).map((word) => {
-      const regex = containsRegex(word);
-      return {
-        $or: [{ firstName: regex }, { lastName: regex }, { mrn: regex }, { phone: regex }, { email: regex }],
-      };
-    });
-  }
+  if (search) Object.assign(filter, patientSearchFilter(search));
 
   const { items, meta } = await paginate(Patient, filter, {
     page,
@@ -95,6 +88,7 @@ export const updatePatient = async (req, res) => {
     runValidators: true,
   }).select(isReception(req) ? HIDDEN_FROM_RECEPTION : '');
   if (!patient) throw notFound('Patient');
+  await Patient.updateOne({ _id: patient._id }, { searchKeys: buildSearchKeys(patient) });
 
   await recordAudit(req, {
     action: 'PATIENT_UPDATE',
@@ -124,24 +118,49 @@ export const getPatientTimeline = async (req, res) => {
   const isPatient = req.user.role === ROLES.PATIENT;
   const { page, limit } = req.query;
 
-  const load = (model, filter, sort) =>
+  const load = (model, filter, sort, fields) =>
     model
       .find({ patientId, ...filter })
-      .populate(withDoctor)
+      .select(`doctorId status ${fields}`)
       .sort(sort)
       .skip((page - 1) * limit)
       .limit(limit)
       .lean();
 
   const [appointments, encounters, prescriptions, labOrders] = await Promise.all([
-    load(Appointment, {}, { appointmentDate: -1 }),
+    load(Appointment, {}, { appointmentDate: -1 }, 'appointmentDate startTime endTime reason'),
     // Patients never see unsigned notes.
-    load(Encounter, isPatient ? { status: { $in: SIGNED_ENCOUNTER_STATUSES } } : {}, { encounterDate: -1 }),
-    load(Prescription, {}, { issuedDate: -1 }),
-    load(LaboratoryOrder, isPatient ? releasedToPatient(patientId) : {}, { createdAt: -1 }),
+    load(
+      Encounter,
+      isPatient ? { status: { $in: SIGNED_ENCOUNTER_STATUSES } } : {},
+      { encounterDate: -1 },
+      'encounterDate chiefComplaint diagnoses soapNotes aiSummary'
+    ),
+    load(
+      Prescription,
+      {},
+      { issuedDate: -1 },
+      'issuedDate prescriptionNumber medications plainLanguageExplanation.text'
+    ),
+    load(
+      LaboratoryOrder,
+      isPatient ? releasedToPatient(patientId) : {},
+      { createdAt: -1 },
+      'createdAt testName results'
+    ),
   ]);
 
-  const doctorName = (record) => record.doctorId?.userId?.name || 'Doctor';
+  // The same few doctors appear many times, so each is looked up once.
+  const all = [...appointments, ...encounters, ...prescriptions, ...labOrders];
+  const doctors = await Doctor.find({ _id: { $in: [...new Set(all.map((r) => String(r.doctorId)))] } })
+    .select('userId departmentId')
+    .populate([
+      { path: 'userId', select: 'name' },
+      { path: 'departmentId', select: 'name' },
+    ])
+    .lean();
+  const doctorById = new Map(doctors.map((doctor) => [String(doctor._id), doctor]));
+  const doctorName = (record) => doctorById.get(String(record.doctorId))?.userId?.name || 'Doctor';
 
   const events = [
     ...appointments.map((record) => ({
@@ -150,27 +169,22 @@ export const getPatientTimeline = async (req, res) => {
       date: record.appointmentDate,
       title: `Appointment: ${record.reason}`,
       doctor: doctorName(record),
-      department: record.doctorId?.departmentId?.name || 'General',
+      department: doctorById.get(String(record.doctorId))?.departmentId?.name || 'General',
       status: record.status,
       time: `${record.startTime} - ${record.endTime}`,
-      data: record,
     })),
-    ...encounters.map((encounter) => {
-      const isApproved = encounter.aiSummary?.status === AI_SUMMARY_STATUS.APPROVED;
-      const record = isPatient && !isApproved ? { ...encounter, aiSummary: undefined } : encounter;
-      return {
-        id: record._id,
-        eventType: 'encounter',
-        date: record.encounterDate,
-        title: `Visit: ${record.chiefComplaint || 'Consultation'}`,
-        doctor: doctorName(record),
-        status: record.status,
-        diagnoses: record.diagnoses,
-        soapNotes: record.soapNotes,
-        aiSummary: record.aiSummary,
-        data: record,
-      };
-    }),
+    ...encounters.map((record) => ({
+      id: record._id,
+      eventType: 'encounter',
+      date: record.encounterDate,
+      title: `Visit: ${record.chiefComplaint || 'Consultation'}`,
+      doctor: doctorName(record),
+      status: record.status,
+      diagnoses: record.diagnoses,
+      soapNotes: record.soapNotes,
+      aiSummary:
+        isPatient && record.aiSummary?.status !== AI_SUMMARY_STATUS.APPROVED ? undefined : record.aiSummary,
+    })),
     ...prescriptions.map((record) => ({
       id: record._id,
       eventType: 'prescription',
@@ -180,7 +194,6 @@ export const getPatientTimeline = async (req, res) => {
       status: record.status,
       medications: record.medications,
       plainLanguageExplanation: record.plainLanguageExplanation?.text,
-      data: record,
     })),
     ...labOrders.map((record) => ({
       id: record._id,
@@ -189,10 +202,9 @@ export const getPatientTimeline = async (req, res) => {
       title: `Lab test: ${record.testName}`,
       doctor: doctorName(record),
       status: record.status,
-      results: record.status === LAB_STATUS.RELEASED || !isPatient ? record.results : undefined,
-      data: record,
+      results: record.results,
     })),
-  ].sort((a, b) => new Date(b.date) - new Date(a.date));
+  ].sort((a, b) => b.date - a.date);
 
   await recordAudit(req, {
     action: 'PATIENT_TIMELINE_VIEW',

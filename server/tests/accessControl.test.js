@@ -154,7 +154,7 @@ describe('Who can see and do what', () => {
     assert.equal(asDoctor.length, 2);
     assert.equal(asPatient.length, 1);
     assert.equal(asPatient[0].aiSummary, undefined);
-    assert.equal(asPatient[0].data.aiSummary, undefined);
+    assert.equal(asPatient[0].data, undefined); // no second copy of the record
   });
 
   test('protected fields cannot be changed through a profile update', async () => {
