@@ -32,3 +32,6 @@ services:
       # e.g. America/Chicago. Decides when the clinic's day starts.
       - key: CLINIC_TIMEZONE
         sync: false
+      # Signs the audit trail. Keep a copy, and never change it.
+      - key: AUDIT_SEAL_KEY
+        generateValue: true

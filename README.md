@@ -60,6 +60,7 @@ Created by the seed, and offered as buttons on the sign-in page in development o
 | `npm run lint` | ESLint for both apps |
 | `npm run build` | Production build of the website into `client/dist` |
 | `npm start` | API; with `NODE_ENV=production` it also serves the built website |
+| `npm run bench -- <label>` | Load test on 50,000 synthetic patients, in a temporary MongoDB |
 | `npm run db:local` | Temporary demo database |
 | `npm run db:check` | Read-only check for records that would block the unique indexes |
 
@@ -99,6 +100,32 @@ and `total`; failed validation adds `details` with one message per field.
   reports, and only signed visit notes.
 - **Audit trail.** Entries can be added and read, never changed or deleted through the app. The
   database user could still alter them, so restrict direct database access too.
+
+## Features you can switch off
+
+Each has a setting in `server/.env.example`.
+
+- **Prescribing safety check.** Compares medicines with the patient's allergies and current medicines
+  using fixed rules in `server/src/constants/medicineRules.js`. It warns and never blocks, and says
+  "Not checked" for anything it does not know. The list is a short starter set: **a clinician must
+  review and extend it before it is relied on.**
+- **Nothing gets missed.** Reminds, then escalates, when a critical result is not signed. Lists
+  unsigned visits for doctors and unbooked follow-ups for reception. It supports your procedure for
+  critical results and does not replace a phone call.
+- **Waiting times.** Estimated from each doctor's recent visits and corrected by how earlier
+  estimates turned out. Needs 10 finished visits per doctor; before that, only the position shows.
+- **Audit seals.** New audit entries are fingerprinted every minute and signed with
+  `AUDIT_SEAL_KEY`. "Verify audit trail" finds any later change, even one made in the database. Save a
+  receipt outside the system now and then: only that reveals the newest seals being deleted.
+
+## Live updates
+
+Screens do not poll. The server tells each visible tab that "queue" or "lab" changed
+(`liveService.js`), and the tab fetches what its user may see. No patient data is in these messages.
+This works within one server process. With several, a screen on another server would only catch up on
+its fallback refresh, after up to five minutes.
+
+Reminders and seals run inside the server, so they pause while a free hosting plan has it asleep.
 
 ## Design tokens
 
