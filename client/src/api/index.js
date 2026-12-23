@@ -44,6 +44,7 @@ export const encounterApi = {
 export const prescriptionApi = {
   list: (params) => api.list('/prescriptions', params),
   create: (data) => api.post('/prescriptions', data),
+  checkSafety: (patientId, medicines) => api.post('/prescriptions/check', { patientId, medicines }),
   explain: (id) => api.post(`/prescriptions/${id}/explain-ai`),
 };
 

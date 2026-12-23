@@ -74,6 +74,11 @@ export const prescriptionListQuery = listQuery({
   encounterId: optional(objectId('Encounter')),
 });
 
+export const checkPrescriptionBody = z.object({
+  patientId: objectId('Patient'),
+  medicines: z.array(text('Medicine', 200)).min(1).max(30),
+});
+
 export const createPrescriptionBody = z.object({
   requestId,
   encounterId: objectId('Encounter'),

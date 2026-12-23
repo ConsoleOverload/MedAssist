@@ -1,4 +1,5 @@
 import bcrypt from 'bcrypt';
+import { FEATURES } from '../config/features.js';
 import { ROLES } from '../constants/index.js';
 import { Patient } from '../models/Patient.js';
 import { User } from '../models/User.js';
@@ -18,7 +19,10 @@ const toActor = (user) => ({ userId: user._id, name: user.name, role: user.role 
 // Compared against when the email is unknown, so response time does not reveal which emails exist.
 const placeholderHash = bcrypt.hashSync('no-such-user', 10);
 
-const loadProfile = (userId) => User.findById(userId).populate(profilePaths).lean();
+const loadProfile = async (userId) => {
+  const user = await User.findById(userId).populate(profilePaths).lean();
+  return user && { ...user, features: FEATURES };
+};
 
 export const login = async (req, res) => {
   const { email, password } = req.body;

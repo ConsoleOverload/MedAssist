@@ -55,6 +55,21 @@ const prescriptionSchema = new mongoose.Schema(
           'This explanation is generated to assist patient understanding. It does not replace the doctor’s original prescription. Please consult your physician or pharmacist with any medication concerns.',
       },
     },
+    // What the safety check told the doctor when this was issued. Clinicians only.
+    safetyCheck: {
+      checkedAt: { type: Date },
+      failed: { type: Boolean },
+      notChecked: { type: [String], default: undefined },
+      warnings: {
+        type: [
+          new mongoose.Schema(
+            { level: String, kind: String, medicine: String, message: String },
+            { _id: false }
+          ),
+        ],
+        default: undefined,
+      },
+    },
     status: {
       type: String,
       enum: PRESCRIPTION_STATUSES,

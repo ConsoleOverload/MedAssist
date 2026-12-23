@@ -2,6 +2,7 @@ import { AllergyTags } from '../../../components/shared/PatientIdentity.jsx';
 import { Button, Card, IconButton, Input, Textarea } from '../../../components/ui/index.js';
 import { EMPTY_MEDICATION, MEDICATION_PRESETS } from '../../../constants/clinical.js';
 import { formatDateTime } from '../../../utils/format.js';
+import { SafetyNotice } from './SafetyNotice.jsx';
 
 const FIELDS = [
   { name: 'name', label: 'Medicine', className: 'col-span-2' },
@@ -31,6 +32,7 @@ const Issued = ({ prescriptions }) => (
 
 export const PrescriptionCard = ({
   patient,
+  safetyCheck,
   issued,
   medications,
   onChange,
@@ -102,6 +104,7 @@ export const PrescriptionCard = ({
         <Button variant="ghost" size="sm" icon="add" onClick={() => onChange([...medications, { ...EMPTY_MEDICATION }])}>
           Add another medicine
         </Button>
+        {safetyCheck && <SafetyNotice check={safetyCheck} />}
         <Textarea
           label="Advice for the patient"
           rows={2}

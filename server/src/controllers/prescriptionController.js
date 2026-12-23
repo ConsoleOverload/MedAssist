@@ -1,3 +1,4 @@
+import { FEATURES } from '../config/features.js';
 import { ROLES } from '../constants/index.js';
 import { PATIENT_CLINICAL, withDoctor, withPatient } from '../constants/projections.js';
 import { Encounter } from '../models/Encounter.js';
@@ -6,9 +7,12 @@ import { Prescription } from '../models/Prescription.js';
 import { explainPrescription } from '../services/aiService.js';
 import { recordAudit } from '../services/auditService.js';
 import { createOnce } from '../services/createOnce.js';
+import { prescriptionEndsAt } from '../services/currentMedicines.js';
 import { notify } from '../services/notificationService.js';
+import { checkPrescribing } from '../services/prescribingSafetyService.js';
 import { nextPrescriptionNumber } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
+import { logger } from '../utils/logger.js';
 import { paginate } from '../utils/query.js';
 import { sendSuccess } from '../utils/response.js';
 
@@ -21,6 +25,34 @@ const prescriptionDetails = [
 /** Limits patients to their own prescriptions as part of the query itself. */
 const visibleTo = (user, id) =>
   user.role === ROLES.PATIENT ? { _id: id, patientId: user.patientId ?? null } : { _id: id };
+
+/** Patients do not see the safety check, which is a note between the system and the doctor. */
+const forViewer = (user, prescription) => {
+  const { safetyCheck, ...rest } = prescription;
+  const view = { ...rest, endsAt: prescriptionEndsAt(prescription) };
+  return user.role === ROLES.PATIENT ? view : { ...view, safetyCheck };
+};
+
+export const checkPrescription = async (req, res) => {
+  if (!FEATURES.rxSafety) throw notFound('Prescribing check');
+  return sendSuccess(res, await checkPrescribing(req.body.patientId, req.body.medicines));
+};
+
+/** Never stops a prescription: if the check itself fails, that is recorded instead. */
+const runSafetyCheck = async (patientId, medications) => {
+  if (!FEATURES.rxSafety) return undefined;
+  const checkedAt = new Date();
+  try {
+    const { warnings, notChecked } = await checkPrescribing(
+      patientId,
+      medications.map(({ name }) => name)
+    );
+    return { checkedAt, warnings, notChecked };
+  } catch (error) {
+    logger.error('Prescribing safety check failed', { code: error.code, name: error.name });
+    return { checkedAt, failed: true };
+  }
+};
 
 export const listPrescriptions = async (req, res) => {
   const { page, limit, ...filters } = req.query;
@@ -37,13 +69,19 @@ export const listPrescriptions = async (req, res) => {
     sort: { createdAt: -1 },
     populate: prescriptionDetails,
   });
-  return sendSuccess(res, items, 'Prescriptions retrieved', 200, meta);
+  return sendSuccess(
+    res,
+    items.map((item) => forViewer(req.user, item)),
+    'Prescriptions retrieved',
+    200,
+    meta
+  );
 };
 
 export const getPrescriptionById = async (req, res) => {
   const prescription = await Prescription.findOne(visibleTo(req.user, req.params.id)).populate(prescriptionDetails).lean();
   if (!prescription) throw notFound('Prescription');
-  return sendSuccess(res, prescription);
+  return sendSuccess(res, forViewer(req.user, prescription));
 };
 
 export const createPrescription = async (req, res) => {
@@ -63,6 +101,7 @@ export const createPrescription = async (req, res) => {
         ...details,
         doctorId,
         requestKey,
+        safetyCheck: await runSafetyCheck(patientId, details.medications),
         prescriptionNumber: await nextPrescriptionNumber(),
       })
   );
@@ -81,7 +120,10 @@ export const createPrescription = async (req, res) => {
     action: 'PRESCRIPTION_CREATE',
     resourceType: 'Prescription',
     resourceId: prescription._id,
-    details: { prescriptionNumber },
+    details: {
+      prescriptionNumber,
+      safetyWarnings: prescription.safetyCheck?.warnings?.map(({ kind, level }) => `${level} ${kind}`),
+    },
   });
   return sendSuccess(res, prescription, `Prescription ${prescriptionNumber} issued`, 201);
 };

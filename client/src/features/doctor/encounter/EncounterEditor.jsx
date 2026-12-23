@@ -13,6 +13,8 @@ import { EMPTY_MEDICATION } from '../../../constants/clinical.js';
 import { ENCOUNTER_STATUS } from '../../../constants/status.js';
 import { useAction } from '../../../hooks/useAction.js';
 import { useApi } from '../../../hooks/useApi.js';
+import { useDebounce } from '../../../hooks/useDebounce.js';
+import { useFeatures } from '../../../hooks/useFeatures.js';
 import { useRequestId } from '../../../hooks/useRequestId.js';
 import { ageFrom, formatDateTime, formatTime, fullName, plural } from '../../../utils/format.js';
 import { VitalsRibbon } from '../VitalsRibbon.jsx';
@@ -20,6 +22,7 @@ import { AiSummaryCard } from './AiSummaryCard.jsx';
 import { LabOrderCard } from './LabOrderCard.jsx';
 import { PatientBanner } from './PatientBanner.jsx';
 import { PrescriptionCard } from './PrescriptionCard.jsx';
+import { SafetyNotice } from './SafetyNotice.jsx';
 import { SoapNotes } from './SoapNotes.jsx';
 import { VitalsForm } from './VitalsForm.jsx';
 import { useAutosave } from './useAutosave.js';
@@ -72,6 +75,18 @@ export const EncounterEditor = ({ encounter, onReload }) => {
 
   const issued = useApi(['encounter-prescriptions', encounterId], () => prescriptionApi.list({ encounterId }));
   const orderedLabs = useApi(['encounter-labs', encounterId], () => labApi.list({ encounterId }));
+
+  const { rxSafety } = useFeatures();
+  const medicineNames = useDebounce(
+    medications
+      .map(({ name }) => name.trim())
+      .filter((name) => name.length >= 3)
+      .join('\n'),
+    400
+  );
+  const safetyCheck = useApi(rxSafety && medicineNames ? ['safety', patient._id, medicineNames] : null, () =>
+    prescriptionApi.checkSafety(patient._id, medicineNames.split('\n'))
+  );
 
   const isSigned = status !== 'draft';
   const newMedications = medications.filter((medicine) => !isBlank(medicine));
@@ -186,6 +201,7 @@ export const EncounterEditor = ({ encounter, onReload }) => {
           <div className="min-w-0 space-y-5">
             <PrescriptionCard
               patient={patient}
+              safetyCheck={rxSafety ? safetyCheck : null}
               issued={issued}
               medications={medications}
               onChange={setMedications}
@@ -255,7 +271,8 @@ export const EncounterEditor = ({ encounter, onReload }) => {
                   </ul>
                 </div>
               )}
-              {newMedications.length > 0 && patient.allergies?.length > 0 && (
+              {newMedications.length > 0 && rxSafety && <SafetyNotice check={safetyCheck} />}
+              {newMedications.length > 0 && !rxSafety && patient.allergies?.length > 0 && (
                 <Alert title="Check against allergies">{patient.allergies.join(', ')}</Alert>
               )}
               <p>Your notes are signed and locked, and {fullName(patient)} leaves the queue.</p>

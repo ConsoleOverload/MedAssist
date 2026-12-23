@@ -8,6 +8,10 @@ import { useApi } from '../../hooks/useApi.js';
 import { doctorName, formatDate } from '../../utils/format.js';
 import { GuideText } from './GuideText.jsx';
 
+/** A course that has run out is shown as completed, even though nobody closes it by hand. */
+const shownStatus = ({ status, endsAt }) =>
+  status === 'active' && endsAt && new Date(endsAt) < new Date() ? 'completed' : status;
+
 const Medicine = ({ medicine }) => (
   <li className="rounded-lg bg-surface-container-low p-4">
     <p className="flex flex-wrap items-baseline justify-between gap-2">
@@ -54,7 +58,7 @@ export const PatientPrescriptions = () => {
                   title={
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="data">{prescription.prescriptionNumber}</span>
-                      <StatusPill map={PRESCRIPTION_STATUS} status={prescription.status} />
+                      <StatusPill map={PRESCRIPTION_STATUS} status={shownStatus(prescription)} />
                     </span>
                   }
                   subtitle={`${doctorName(prescription.doctorId)}, ${formatDate(prescription.issuedDate)}`}

@@ -45,6 +45,10 @@ export const ENV = Object.freeze({
   CLINIC_TIMEZONE:
     process.env.CLINIC_TIMEZONE || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
 
+  AUDIT_SEAL_KEY: process.env.AUDIT_SEAL_KEY || '',
+  CRITICAL_REMINDER_MINUTES: parseInt(process.env.CRITICAL_REMINDER_MINUTES || '30', 10),
+  CRITICAL_ESCALATION_MINUTES: parseInt(process.env.CRITICAL_ESCALATION_MINUTES || '60', 10),
+
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || '',
   GEMINI_MODEL: process.env.GEMINI_MODEL || 'gemini-flash-latest',
 });
