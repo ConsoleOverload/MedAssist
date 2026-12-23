@@ -1,15 +1,17 @@
-import { ageAndSex, doctorName, formatDate, fullName } from '../../utils/format.js';
+import { ageAndSex, doctorName, formatDate, formatDay, fullName } from '../../utils/format.js';
 import { AllergyTags } from '../shared/PatientIdentity.jsx';
 import { DocumentFacts, PrintModal, SignatureLine } from './PrintModal.jsx';
 
-export const PrescriptionPrintModal = ({ prescription, onClose }) => {
+export const PrescriptionPrintModal = ({ prescription, onClose, autoPrint }) => {
   const patient = prescription.patientId ?? {};
   const doctor = prescription.doctorId ?? {};
+  const { diagnoses = [], followUpPlan } = prescription.encounterId ?? {};
   return (
     <PrintModal
       title="Prescription"
       documentTitle="Prescription"
       onClose={onClose}
+      autoPrint={autoPrint}
       aside={
         <>
           <p className="text-sm font-semibold">{doctorName(doctor)}</p>
@@ -32,6 +34,12 @@ export const PrescriptionPrintModal = ({ prescription, onClose }) => {
         <h2 className="font-semibold">Allergies</h2>
         <AllergyTags allergies={patient.allergies} />
       </section>
+      {diagnoses.length > 0 && (
+        <section className="mb-5">
+          <h2 className="font-semibold">Diagnosis</h2>
+          <p>{diagnoses.map(({ description }) => description).join(', ')}</p>
+        </section>
+      )}
       <table className="w-full border border-surface-container-high text-left text-sm">
         <thead>
           <tr className="bg-surface-container-low">
@@ -59,6 +67,7 @@ export const PrescriptionPrintModal = ({ prescription, onClose }) => {
       {[
         ["Doctor's advice", prescription.generalInstructions],
         ['Diet and lifestyle', prescription.dietaryAdvice],
+        ['Please come back by', followUpPlan?.recommendedDate && formatDay(followUpPlan.recommendedDate)],
       ].map(
         ([heading, body]) =>
           body && (

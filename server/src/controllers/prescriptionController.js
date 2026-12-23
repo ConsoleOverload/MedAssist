@@ -1,5 +1,5 @@
 import { FEATURES } from '../config/features.js';
-import { ROLES } from '../constants/index.js';
+import { ENCOUNTER_STATUS, ROLES } from '../constants/index.js';
 import { PATIENT_CLINICAL, withDoctor, withPatient } from '../constants/projections.js';
 import { Encounter } from '../models/Encounter.js';
 import { Patient } from '../models/Patient.js';
@@ -19,18 +19,27 @@ import { sendSuccess } from '../utils/response.js';
 const prescriptionDetails = [
   withPatient(PATIENT_CLINICAL),
   withDoctor,
-  { path: 'encounterId', select: 'encounterNumber encounterDate' },
+  { path: 'encounterId', select: 'encounterNumber encounterDate status diagnoses followUpPlan' },
 ];
 
 /** Limits patients to their own prescriptions as part of the query itself. */
 const visibleTo = (user, id) =>
   user.role === ROLES.PATIENT ? { _id: id, patientId: user.patientId ?? null } : { _id: id };
 
+/** A visit that is not signed yet, without the parts the doctor may still change. */
+const withoutDraftNotes = (encounter) => {
+  if (encounter?.status !== ENCOUNTER_STATUS.DRAFT) return encounter;
+  const { diagnoses: _diagnoses, followUpPlan: _followUpPlan, ...rest } = encounter;
+  return rest;
+};
+
 /** Patients do not see the safety check, which is a note between the system and the doctor. */
 const forViewer = (user, prescription) => {
   const { safetyCheck, ...rest } = prescription;
   const view = { ...rest, endsAt: prescriptionEndsAt(prescription) };
-  return user.role === ROLES.PATIENT ? view : { ...view, safetyCheck };
+  return user.role === ROLES.PATIENT
+    ? { ...view, encounterId: withoutDraftNotes(view.encounterId) }
+    : { ...view, safetyCheck };
 };
 
 export const checkPrescription = async (req, res) => {

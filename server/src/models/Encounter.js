@@ -70,10 +70,10 @@ const encounterSchema = new mongoose.Schema(
       assessment: { type: String, default: '' },
       plan: { type: String, default: '' },
     },
-    // Diagnoses (ICD codes + descriptions)
+    // Diagnoses. The ICD-10 code is empty when the doctor used their own words.
     diagnoses: [
       {
-        code: { type: String, required: true },
+        code: { type: String, default: '' },
         description: { type: String, required: true },
         type: { type: String, enum: ['primary', 'secondary'], default: 'primary' },
         status: { type: String, enum: ['active', 'resolved', 'chronic'], default: 'active' },

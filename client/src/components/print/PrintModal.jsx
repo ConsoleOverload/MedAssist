@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CLINIC } from '../../constants/clinic.js';
 import { Button, Icon, Modal } from '../ui/index.js';
@@ -44,7 +45,13 @@ export const SignatureLine = ({ name, role }) => (
  * Previews a clinic document and prints only that document. The browser's print window also
  * offers "Save as PDF". See the print rules in styles/index.css.
  */
-export const PrintModal = ({ title, documentTitle, aside, onClose, children }) => {
+export const PrintModal = ({ title, documentTitle, aside, onClose, autoPrint = false, children }) => {
+  useEffect(() => {
+    if (!autoPrint) return undefined;
+    const timer = setTimeout(() => window.print(), 300); // once the document is on the page
+    return () => clearTimeout(timer);
+  }, [autoPrint]);
+
   const document_ = (
     <article className="bg-surface-container-lowest text-sm text-on-surface">
       <Letterhead documentTitle={documentTitle} aside={aside} />

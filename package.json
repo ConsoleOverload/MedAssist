@@ -16,7 +16,7 @@
     "db:local": "npm run db:local --workspace=server",
     "db:check": "npm run db:check --workspace=server",
     "lint": "eslint .",
-    "test": "npm run test --workspace=server",
+    "test": "npm run test --workspaces",
     "start": "npm run start --workspace=server"
   },
   "devDependencies": {

@@ -7,6 +7,7 @@ import { useApi } from '../../hooks/useApi.js';
 import { required, useForm } from '../../hooks/useForm.js';
 import { splitList } from '../../utils/format.js';
 import { RolePicker } from './RolePicker.jsx';
+import { CURRENCY_SYMBOL } from '../../constants/clinic.js';
 
 const EMPTY_FORM = {
   name: '',
@@ -110,7 +111,7 @@ export const AddStaffModal = ({ onClose, onAdded }) => {
             <Input label="License number" inputClassName="data" required {...bind('licenseNumber')} />
             <Input label="Specialties" hint="Separate with commas" {...bind('specialties')} />
             <Input label="Room" placeholder="e.g. Suite 201" {...bind('roomNumber')} />
-            <Input label="Consultation fee ($)" type="number" min="0" {...bind('consultationFee')} />
+            <Input label={`Consultation fee (${CURRENCY_SYMBOL})`} type="number" min="0" {...bind('consultationFee')} />
           </fieldset>
         )}
       </form>

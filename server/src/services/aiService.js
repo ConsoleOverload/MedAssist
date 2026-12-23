@@ -46,7 +46,7 @@ const describeVitals = (vitals) => {
 export const generateEncounterSummary = async (encounter) => {
   const { chiefComplaint, symptoms = [], soapNotes = {}, diagnoses = [], vitals = {}, followUpPlan = {} } =
     encounter;
-  const diagnosisList = diagnoses.map((d) => `${d.description} (${d.code})`).join('; ');
+  const diagnosisList = diagnoses.map((d) => (d.code ? `${d.description} (${d.code})` : d.description)).join('; ');
 
   const generated = await askGemini(`You are a medical assistant helping summarize a clinical visit for a physician's review.
 RULES:

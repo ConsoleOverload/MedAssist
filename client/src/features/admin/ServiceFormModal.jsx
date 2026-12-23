@@ -2,6 +2,7 @@ import { catalogApi } from '../../api/index.js';
 import { Button, Input, Modal, Select } from '../../components/ui/index.js';
 import { useAction } from '../../hooks/useAction.js';
 import { required, useForm } from '../../hooks/useForm.js';
+import { CURRENCY_SYMBOL } from '../../constants/clinic.js';
 
 export const SERVICE_CATEGORY_LABELS = {
   consultation: 'Consultation',
@@ -67,7 +68,7 @@ export const ServiceFormModal = ({ service, departments, onClose, onSaved }) => 
           {...bind('departmentId')}
         />
         <Select label="Type" options={CATEGORY_OPTIONS} {...bind('category')} />
-        <Input label="Fee ($)" type="number" min="0" step="0.01" required {...bind('fee')} />
+        <Input label={`Fee (${CURRENCY_SYMBOL})`} type="number" min="0" step="0.01" required {...bind('fee')} />
         <Input label="Duration (minutes)" type="number" min="5" {...bind('durationMinutes')} />
       </form>
     </Modal>

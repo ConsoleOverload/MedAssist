@@ -39,6 +39,21 @@ tests, the lab enters results, and the doctor signs and releases them to the pat
 The exact rules are in one file, `server/src/constants/permissions.js`. Administrators can read the
 same list in the app under Accounts and roles. Someone who does two jobs needs two accounts.
 
+### A visit in about a minute
+
+The doctor's visit screen asks for four things: complaint, diagnosis, medicines and when to come back.
+Vitals, lab tests, detailed notes and the AI summary are closed below them until needed.
+
+- Diagnoses are found by everyday words ("sugar", "loose motions"); the ICD-10 code is filled in.
+- Medicines are found by name or brand. Dose, timing (1-0-1) and days are tapped, not typed.
+- "Repeat" copies the patient's last prescription. "Your usual medicines" is learned from what the doctor
+  prescribes, so there is no list to maintain.
+- "Sign and print" finishes the visit and opens the prescription for printing.
+
+The lists are in `client/src/constants/diagnoses.js` and `medicines.js`. **A clinician must review both
+before real use.** Currency and date style are set in `client/src/constants/clinic.js` (and the currency
+again in `server/src/utils/money.js`). Changing the currency does not convert amounts already saved.
+
 ### Demo accounts
 
 Created by the seed, and offered as buttons on the sign-in page in development only.

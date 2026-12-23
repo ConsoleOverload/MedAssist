@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Badge, Button, Card, Textarea } from '../../../components/ui/index.js';
+import { Button, Textarea } from '../../../components/ui/index.js';
 
 /** An AI-drafted visit summary that stays a draft until the clinician has read and approved it. */
-export const AiSummaryCard = ({ summary, isSigned, isBusy, busy, onGenerate, onApprove }) => {
+export const AiSummary = ({ summary, isSigned, isBusy, busy, onGenerate, onApprove }) => {
   const status = summary?.status ?? 'none';
   const [text, setText] = useState(summary?.generatedText ?? '');
 
@@ -11,17 +11,7 @@ export const AiSummaryCard = ({ summary, isSigned, isBusy, busy, onGenerate, onA
   }, [summary]);
 
   return (
-    <Card
-      title="AI visit summary"
-      icon="auto_awesome"
-      action={
-        status === 'approved_by_clinician' ? (
-          <Badge tone="success" icon="verified">Approved</Badge>
-        ) : (
-          status === 'unapproved_draft' && <Badge tone="attention">Draft, not approved</Badge>
-        )
-      }
-    >
+    <>
       {status === 'none' ? (
         <p className="text-sm text-on-surface-variant">
           {isSigned
@@ -50,6 +40,6 @@ export const AiSummaryCard = ({ summary, isSigned, isBusy, busy, onGenerate, onA
           </Button>
         )}
       </div>
-    </Card>
+    </>
   );
 };

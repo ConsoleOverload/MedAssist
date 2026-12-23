@@ -6,6 +6,7 @@ import { generateEncounterSummary } from '../services/aiService.js';
 import { recordAudit } from '../services/auditService.js';
 import { publishLive } from '../services/liveService.js';
 import { nextEncounterNumber } from '../services/sequenceService.js';
+import { getUsualChoices } from '../services/usualChoicesService.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/response.js';
 
@@ -52,6 +53,10 @@ export const getEncounterByAppointment = async (req, res) => {
   await auditEncounter(req, 'ENCOUNTER_OPEN', encounter);
   return sendSuccess(res, encounter);
 };
+
+/** The signed-in doctor's own most-used medicines and diagnoses, to offer as one-tap choices. */
+export const listUsualChoices = async (req, res) =>
+  sendSuccess(res, await getUsualChoices(req.user.doctorId));
 
 const STALE_MESSAGE = 'These notes were changed somewhere else since you opened them.';
 const AUTOSAVE_AUDIT_GAP_MS = 5 * 60 * 1000;

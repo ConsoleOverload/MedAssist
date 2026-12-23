@@ -8,6 +8,7 @@ import { publishLive } from '../services/liveService.js';
 import { notify } from '../services/notificationService.js';
 import { nextInvoiceNumber, nextReceiptNumber } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
+import { money } from '../utils/money.js';
 import { paginate } from '../utils/query.js';
 import { sendSuccess } from '../utils/response.js';
 
@@ -90,7 +91,7 @@ export const createInvoice = async (req, res) => {
   await notify({
     userId: patient.userId,
     title: 'New invoice',
-    message: `Invoice ${invoice.invoiceNumber} for $${totalAmount.toFixed(2)} has been issued.`,
+    message: `Invoice ${invoice.invoiceNumber} for ${money(totalAmount)} has been issued.`,
     type: 'billing',
     link: '/patient/invoices',
   });
@@ -121,7 +122,7 @@ export const recordPayment = async (req, res) => {
   }
   if (amount > invoice.balanceAmount) {
     throw new AppError(
-      `The payment is more than the balance due ($${invoice.balanceAmount.toFixed(2)}).`,
+      `The payment is more than the balance due (${money(invoice.balanceAmount)}).`,
       422
     );
   }
@@ -167,5 +168,5 @@ export const recordPayment = async (req, res) => {
     resourceId: updated._id,
     details: { amount, method, receiptNumber, remainingBalance: balanceAmount },
   });
-  return sendSuccess(res, updated, `Payment of $${amount.toFixed(2)} recorded. Receipt: ${receiptNumber}`);
+  return sendSuccess(res, updated, `Payment of ${money(amount)} recorded. Receipt: ${receiptNumber}`);
 };

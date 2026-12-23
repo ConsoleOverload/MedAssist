@@ -1,3 +1,5 @@
+import { CURRENCY, LOCALE } from '../constants/clinic.js';
+
 const DAY_FORMAT = { year: 'numeric', month: 'short', day: 'numeric' };
 
 /**
@@ -5,13 +7,13 @@ const DAY_FORMAT = { year: 'numeric', month: 'short', day: 'numeric' };
  * they are read back in UTC; otherwise clinics west of Greenwich would see the previous day.
  */
 export const formatDay = (value, options = DAY_FORMAT) =>
-  value ? new Date(value).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' }) : '—';
+  value ? new Date(value).toLocaleDateString(LOCALE, { ...options, timeZone: 'UTC' }) : '—';
 
 /** Formats a moment in time (e.g. when a report was released) in the viewer's own timezone. */
-export const formatDate = (value) => (value ? new Date(value).toLocaleDateString('en-US', DAY_FORMAT) : '—');
+export const formatDate = (value) => (value ? new Date(value).toLocaleDateString(LOCALE, DAY_FORMAT) : '—');
 
 export const formatTime = (value) =>
-  value ? new Date(value).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '—';
+  value ? new Date(value).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit' }) : '—';
 
 export const formatDateTime = (value) => (value ? `${formatDate(value)}, ${formatTime(value)}` : '—');
 
@@ -41,7 +43,7 @@ export const ageAndSex = (patient) =>
 
 export const doctorName = (doctor) => doctor?.userId?.name || 'Doctor';
 
-const moneyFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const moneyFormat = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY });
 export const money = (amount) => moneyFormat.format(Number(amount) || 0);
 
 /** "a, b , ,c" -> ['a', 'b', 'c'] */

@@ -44,7 +44,7 @@ export const encounterDraftBody = z.object({
   diagnoses: z
     .array(
       z.object({
-        code: text('ICD code', 20),
+        code: notes('ICD code', 20),
         description: text('Diagnosis', 300),
         type: optional(oneOf('Diagnosis type', ['primary', 'secondary'])),
         status: optional(oneOf('Diagnosis status', ['active', 'resolved', 'chronic'])),

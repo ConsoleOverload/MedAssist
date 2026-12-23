@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { labApi } from '../../../api/index.js';
-import { Button, Card, Input, Select, StatusPill } from '../../../components/ui/index.js';
+import { Button, Input, Select, StatusPill } from '../../../components/ui/index.js';
 import { LAB_TESTS } from '../../../constants/clinical.js';
 import { LAB_PRIORITY, LAB_STATUS, toOptions } from '../../../constants/status.js';
 import { useAction } from '../../../hooks/useAction.js';
@@ -9,7 +9,7 @@ import { useRequestId } from '../../../hooks/useRequestId.js';
 const TEST_OPTIONS = LAB_TESTS.map(({ testCode, testName }) => ({ value: testCode, label: testName }));
 const PRIORITY_OPTIONS = toOptions(LAB_PRIORITY);
 
-export const LabOrderCard = ({ encounterId, patientId, ordered }) => {
+export const LabOrders = ({ encounterId, patientId, ordered }) => {
   const { run, isBusy } = useAction();
   const { withId, done } = useRequestId();
   const [testCode, setTestCode] = useState('');
@@ -30,7 +30,7 @@ export const LabOrderCard = ({ encounterId, patientId, ordered }) => {
   };
 
   return (
-    <Card title="Lab tests" icon="biotech">
+    <>
       {ordered.data?.items.length > 0 && (
         <ul className="mb-4 divide-y divide-surface-container rounded-lg bg-surface-container-low px-3">
           {ordered.data.items.map((item) => (
@@ -68,6 +68,6 @@ export const LabOrderCard = ({ encounterId, patientId, ordered }) => {
       >
         {priority === 'stat' ? 'Order STAT test' : 'Order test'}
       </Button>
-    </Card>
+    </>
   );
 };

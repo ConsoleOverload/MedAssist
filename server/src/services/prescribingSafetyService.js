@@ -23,6 +23,13 @@ export const findIngredients = (text) => {
   return [...new Set(LOOKUP.filter(([name]) => haystack.includes(name)).map(([, ingredient]) => ingredient))];
 };
 
+/** "Pantoprazole + domperidone" -> ['domperidone'] when only the first one is in the rules. */
+const unknownParts = (name) => {
+  const parts = name.split('+').map((part) => part.trim()).filter(Boolean);
+  const unknown = parts.filter((part) => findIngredients(part).length === 0);
+  return unknown.length === parts.length ? [name] : unknown;
+};
+
 const familiesOf = (ingredient) => INGREDIENTS[ingredient].families;
 const matches = (ingredient, target) => ingredient === target || familiesOf(ingredient).includes(target);
 
@@ -107,9 +114,9 @@ export const evaluateMedicines = ({ medicines, allergies = [], current = [] }) =
         return !seen.has(key) && seen.add(key);
       })
       .sort((a, b) => Number(b.level === 'serious') - Number(a.level === 'serious')),
-    notChecked: [...new Set(items.filter((item) => item.ingredients.length === 0).map((item) => item.name))],
+    notChecked: [...new Set(items.flatMap((item) => unknownParts(item.name)))],
     // Current medicines and allergies the rules do not know, so the doctor can judge them.
-    unknownCurrent: [...new Set(taking.filter((item) => item.ingredients.length === 0).map((item) => item.name))],
+    unknownCurrent: [...new Set(taking.flatMap((item) => unknownParts(item.name)))],
     unknownAllergies: recorded.filter((a) => !a.isDrug && !a.isNonDrug).map((a) => a.text),
   };
 };

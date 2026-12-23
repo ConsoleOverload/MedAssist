@@ -3,6 +3,7 @@ import {
   approveAISummary,
   finalizeEncounter,
   getEncounterByAppointment,
+  listUsualChoices,
   requestAISummary,
   saveEncounterDraft,
 } from '../controllers/encounterController.js';
@@ -22,6 +23,7 @@ const router = express.Router();
 
 router.use(authenticate, can('visits.write'));
 
+router.get('/usual', asyncHandler(listUsualChoices));
 router.get(
   '/appointment/:appointmentId',
   validate({ params: appointmentParams }),

@@ -1,5 +1,6 @@
 import { dashboardApi, patientApi } from '../../../api/index.js';
 import { AsyncContent, Card, EmptyState, PageHeader, Skeleton } from '../../../components/ui/index.js';
+import { LOCALE } from '../../../constants/clinic.js';
 import { useAuth } from '../../../context/AuthContext.jsx';
 import { useApi } from '../../../hooks/useApi.js';
 import { useOpenVisit } from '../useOpenVisit.js';
@@ -46,7 +47,7 @@ export const DoctorDashboard = () => {
     <>
       <PageHeader
         title="Today's patients"
-        description={`${greeting()}, ${user.name}. ${new Date().toLocaleDateString('en-US', {
+        description={`${greeting()}, ${user.name}. ${new Date().toLocaleDateString(LOCALE, {
           weekday: 'long',
           month: 'long',
           day: 'numeric',

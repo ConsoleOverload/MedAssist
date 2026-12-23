@@ -42,6 +42,8 @@ export const attentionApi = {
 
 export const encounterApi = {
   getByAppointment: (appointmentId) => api.get(`/encounters/appointment/${appointmentId}`),
+  /** The medicines and diagnoses the signed-in doctor uses most. */
+  getUsualChoices: () => api.get('/encounters/usual'),
   saveDraft: (id, data) => api.put(`/encounters/${id}/draft`, data),
   finalize: (id, revision) => api.post(`/encounters/${id}/finalize`, { revision }),
   generateSummary: (id) => api.post(`/encounters/${id}/ai-summary`),

@@ -1,98 +1,87 @@
-import { useId, useState } from 'react';
-import { Badge, Button, IconButton, Input } from '../../../components/ui/index.js';
-import { COMMON_DIAGNOSES } from '../../../constants/clinical.js';
+import { SuggestBox } from '../../../components/shared/SuggestBox.jsx';
+import { Badge, Button, IconButton } from '../../../components/ui/index.js';
+import { DIAGNOSES } from '../../../constants/diagnoses.js';
+import { searchDiagnoses, withKnownName } from '../../../utils/clinicalSearch.js';
 
-/** ICD-10 diagnoses. Common codes fill in their description; any other code can be typed in. */
-export const DiagnosisPicker = ({ diagnoses, onChange, disabled }) => {
-  const listId = useId();
-  const [code, setCode] = useState('');
-  const [description, setDescription] = useState('');
+const QUICK_SHOWN = 5;
+const STARTERS = ['R50.9', 'J06.9', 'A09', 'I10', 'E11.9', 'K29.7'].map((code) =>
+  DIAGNOSES.find((item) => item.code === code)
+);
 
-  const isDuplicate = diagnoses.some((item) => item.code === code.trim());
-  const canAdd = code.trim() && description.trim() && !isDuplicate;
+const isSame = (a, b) =>
+  a.code || b.code ? a.code === b.code : a.description.toLowerCase() === b.description.toLowerCase();
 
-  const changeCode = (value) => {
-    const next = value.toUpperCase();
-    setCode(next);
-    const known = COMMON_DIAGNOSES.find((item) => item.code === next.trim());
-    if (known) setDescription(known.description);
+/** The first diagnosis is the main one. */
+const ranked = (diagnoses) =>
+  diagnoses.map((item, position) => ({ ...item, type: position === 0 ? 'primary' : 'secondary' }));
+
+/** Diagnoses found by everyday words. The ICD-10 code is filled in, so nobody has to know it. */
+export const DiagnosisPicker = ({ diagnoses, onChange, text, onTextChange, usual, disabled, error }) => {
+  const add = ({ code, description }) => {
+    const next = { code, description, status: 'active' };
+    if (!diagnoses.some((item) => isSame(item, next))) onChange(ranked([...diagnoses, next]));
   };
+  const remove = (index) => onChange(ranked(diagnoses.filter((_, position) => position !== index)));
 
-  const add = () => {
-    onChange([
-      ...diagnoses,
-      {
-        code: code.trim(),
-        description: description.trim(),
-        type: diagnoses.length === 0 ? 'primary' : 'secondary',
-        status: 'active',
-      },
-    ]);
-    setCode('');
-    setDescription('');
-  };
-
-  const remove = (index) =>
-    onChange(
-      diagnoses
-        .filter((_, position) => position !== index)
-        .map((item, position) => ({ ...item, type: position === 0 ? 'primary' : 'secondary' }))
-    );
-
-  const addOnEnter = (event) => {
-    if (event.key !== 'Enter') return;
-    event.preventDefault();
-    if (canAdd) add();
-  };
+  const quick = [...usual.map(withKnownName), ...STARTERS.filter((starter) => !usual.some((item) => isSame(item, starter)))]
+    .filter((item) => !diagnoses.some((chosen) => isSame(chosen, item)))
+    .slice(0, QUICK_SHOWN);
 
   return (
-    <div>
-      <p className="mb-1.5 text-sm font-medium">Diagnoses (ICD-10)</p>
+    <div className="space-y-3">
+      {disabled && <p className="text-sm font-medium">Diagnosis</p>}
       {diagnoses.length > 0 ? (
-        <ul className="mb-3 divide-y divide-surface-container rounded-lg border border-surface-container-high">
+        <ul className="space-y-2">
           {diagnoses.map((diagnosis, index) => (
-            <li key={diagnosis.code} className="flex items-center gap-3 px-3 py-1.5">
-              <span className="data w-16 shrink-0 text-sm font-semibold text-primary">{diagnosis.code}</span>
-              <span className="min-w-0 flex-1 text-sm">{diagnosis.description}</span>
-              {diagnosis.type === 'primary' && <Badge tone="info">Primary</Badge>}
+            <li
+              key={diagnosis.code || diagnosis.description}
+              className="flex min-h-12 items-center gap-3 rounded-lg border border-surface-container-high bg-surface-container-low py-1 pl-4 pr-2"
+            >
+              <span className="min-w-0 flex-1 text-base font-semibold">{diagnosis.description}</span>
+              {diagnosis.code && <span className="data text-sm text-on-surface-variant">{diagnosis.code}</span>}
+              {index === 0 && diagnoses.length > 1 && <Badge tone="info">Main</Badge>}
               {!disabled && (
-                <IconButton icon="close" label={`Remove ${diagnosis.description}`} onClick={() => remove(index)} />
+                <IconButton
+                  icon="close"
+                  label={`Remove ${diagnosis.description}`}
+                  className="!h-11 !w-11"
+                  onClick={() => remove(index)}
+                />
               )}
             </li>
           ))}
         </ul>
       ) : (
-        disabled && <p className="text-sm text-on-surface-variant">None recorded</p>
+        disabled && <p className="text-on-surface-variant">None recorded</p>
       )}
       {!disabled && (
-        <div className="grid items-start gap-3 sm:grid-cols-[9rem_1fr_auto]">
-          <Input
-            label="Code"
-            list={listId}
-            placeholder="e.g. J45.909"
-            inputClassName="data"
-            value={code}
-            error={isDuplicate ? 'Already added' : undefined}
-            onChange={(event) => changeCode(event.target.value)}
-            onKeyDown={addOnEnter}
+        <>
+          <SuggestBox
+            label={diagnoses.length > 0 ? 'Add another diagnosis' : 'Diagnosis'}
+            placeholder="Type in plain words, e.g. fever or sugar"
+            text={text}
+            onTextChange={onTextChange}
+            options={searchDiagnoses(text, usual).map((item) => ({
+              key: item.code,
+              title: item.description,
+              detail: item.code,
+              value: item,
+            }))}
+            onPick={add}
+            onUseTyped={(description) => add({ code: '', description })}
+            error={error}
+            inputProps={{ 'data-visit': 'diagnosis', maxLength: 300 }}
           />
-          <datalist id={listId}>
-            {COMMON_DIAGNOSES.map((item) => (
-              <option key={item.code} value={item.code}>
-                {item.description}
-              </option>
-            ))}
-          </datalist>
-          <Input
-            label="Description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            onKeyDown={addOnEnter}
-          />
-          <Button variant="tonal" icon="add" disabled={!canAdd} onClick={add} className="sm:mt-6">
-            Add
-          </Button>
-        </div>
+          {diagnoses.length === 0 && (
+            <div className="flex flex-wrap gap-2">
+              {quick.map((item) => (
+                <Button key={item.code} variant="outline" size="lg" icon="add" onClick={() => add(item)}>
+                  {item.description}
+                </Button>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </div>
   );
