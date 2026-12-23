@@ -17,6 +17,7 @@ export const Modal = ({ title, subtitle, children, footer, onClose, size = 'md',
   useEffect(() => {
     const dialog = ref.current;
     dialog.showModal();
+    dialog.querySelector('[data-autofocus]')?.focus(); // otherwise the browser picks the first control
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = '';
@@ -61,7 +62,10 @@ export const Modal = ({ title, subtitle, children, footer, onClose, size = 'md',
   );
 };
 
-/** Asks before anything that is hard to undo. `children` should say what will happen. */
+/**
+ * Asks before anything that is hard to undo. `children` should say what will happen. When neither
+ * choice is harmless, pass `onClose={null}` with `onCancel`, so Escape cannot pick one by accident.
+ */
 export const ConfirmDialog = ({
   title,
   children,
@@ -69,6 +73,7 @@ export const ConfirmDialog = ({
   cancelLabel = 'Go back',
   onConfirm,
   onClose,
+  onCancel = onClose,
   tone = 'primary',
   isLoading,
   disabled,
@@ -79,7 +84,7 @@ export const ConfirmDialog = ({
     onClose={onClose}
     footer={
       <>
-        <Button variant="outline" onClick={onClose} disabled={isLoading}>
+        <Button variant="outline" onClick={onCancel} disabled={isLoading}>
           {cancelLabel}
         </Button>
         <Button variant={tone} onClick={onConfirm} isLoading={isLoading} disabled={disabled}>

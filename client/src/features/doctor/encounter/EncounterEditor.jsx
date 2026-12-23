@@ -290,7 +290,8 @@ export const EncounterEditor = ({ encounter, onReload }) => {
           confirmLabel="Keep my version"
           cancelLabel="Load the other version"
           isLoading={isBusy}
-          onClose={onReload}
+          onClose={null}
+          onCancel={onReload}
           onConfirm={() => run(keepMine)}
         >
           <p>Another tab or person saved different notes for this visit while you were writing.</p>

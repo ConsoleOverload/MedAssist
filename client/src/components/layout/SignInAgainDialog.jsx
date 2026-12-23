@@ -51,7 +51,7 @@ export const SignInAgainDialog = () => {
           label="Password"
           type="password"
           autoComplete="current-password"
-          autoFocus
+          data-autofocus
           required
           value={password}
           onChange={(event) => setPassword(event.target.value)}

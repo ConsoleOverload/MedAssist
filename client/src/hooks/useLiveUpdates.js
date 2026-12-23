@@ -25,37 +25,64 @@ const readTopics = async (response) => {
   }
 };
 
-/** Keeps one live connection open while someone is signed in, and reconnects if it drops. */
+/** Stays connected until aborted, reconnecting whenever the connection drops. */
+const keepConnected = async (signal, onConnected) => {
+  let failures = 0;
+  while (!signal.aborted) {
+    try {
+      const response = await openEventStream(signal);
+      failures = 0;
+      setLive(true);
+      onConnected();
+      await readTopics(response);
+    } catch {
+      failures += 1;
+    }
+    if (signal.aborted) return;
+    setLive(false);
+    // Random spread, so that a restarted server is not hit by every browser at once.
+    const delay = Math.min(1000 * 2 ** failures, MAX_DELAY_MS) * (0.5 + Math.random() / 2);
+    await wait(delay, signal);
+  }
+};
+
+/**
+ * Keeps a live connection while someone is signed in and looking at this tab.
+ *
+ * Browsers allow only six connections to one site over plain HTTP, shared by all tabs. If every tab
+ * held one, the seventh request would wait forever. So a tab lets go as soon as it is hidden or
+ * left, and catches up on whatever it missed when it is shown again.
+ */
 export const useLiveUpdates = (userId) => {
   useEffect(() => {
     if (!userId) return undefined;
-    const controller = new AbortController();
-    const { signal } = controller;
+    let controller = null;
+    let hasConnectedBefore = false;
 
-    const run = async () => {
-      let failures = 0;
-      let hasConnectedBefore = false;
-      while (!signal.aborted) {
-        try {
-          const response = await openEventStream(signal);
-          failures = 0;
-          setLive(true);
-          if (hasConnectedBefore) publish('*'); // catch up on anything missed while disconnected
-          hasConnectedBefore = true;
-          await readTopics(response);
-        } catch {
-          failures += 1;
-        }
-        setLive(false);
-        // Random spread, so that a restarted server is not hit by every browser at once.
-        const delay = Math.min(1000 * 2 ** failures, MAX_DELAY_MS) * (0.5 + Math.random() / 2);
-        await wait(delay, signal);
-      }
-    };
-    run();
-    return () => {
-      controller.abort();
+    const disconnect = () => {
+      controller?.abort();
+      controller = null;
       setLive(false);
+    };
+    const connect = () => {
+      if (controller || document.hidden) return;
+      controller = new AbortController();
+      keepConnected(controller.signal, () => {
+        if (hasConnectedBefore) publish('*');
+        hasConnectedBefore = true;
+      });
+    };
+    const onVisibility = () => (document.hidden ? disconnect() : connect());
+
+    connect();
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', disconnect);
+    window.addEventListener('pageshow', connect);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', disconnect);
+      window.removeEventListener('pageshow', connect);
+      disconnect();
     };
   }, [userId]);
 };

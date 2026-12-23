@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useState } from 'react';
 import { appointmentApi } from '../../api/index.js';
 import { Icon } from '../../components/ui/index.js';
 import { useApi } from '../../hooks/useApi.js';
@@ -10,17 +10,12 @@ const REFRESH_MS = 60000;
 /** Shown only while the patient is checked in and waiting. */
 export const MyWaitCard = () => {
   const { waitTimes } = useFeatures();
-  const { data: wait, reload } = useApi(waitTimes ? 'my-wait' : null, appointmentApi.getMyWait, {
+  const [isWaiting, setIsWaiting] = useState(false);
+  const { data: wait } = useApi(waitTimes ? 'my-wait' : null, appointmentApi.getMyWait, {
     topics: ['queue', 'notifications'],
+    maxAgeMs: isWaiting ? REFRESH_MS : undefined, // the estimate shrinks with the clock too
   });
-  const isWaiting = Boolean(wait);
-
-  // The estimate also shrinks with the clock, when nothing else happens.
-  useEffect(() => {
-    if (!isWaiting) return undefined;
-    const timer = setInterval(() => !document.hidden && reload(), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [isWaiting, reload]);
+  if (isWaiting !== Boolean(wait)) setIsWaiting(Boolean(wait));
 
   if (!wait) return null;
   const time = describeWait(wait);

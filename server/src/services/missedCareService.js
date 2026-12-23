@@ -36,12 +36,18 @@ const claim = async (id) => {
   }
 };
 
+const minutesAgo = (minutes) => new Date(Date.now() - minutes * MINUTE_MS);
+
 const unsignedCritical = (doctorFilter, before) => ({
   ...doctorFilter,
   status: LAB_STATUS.PENDING_VERIFICATION,
   'results.flag': 'critical',
-  ...(before && { resultsEnteredAt: { $lte: before } }),
+  resultsEnteredAt: { $lte: before },
 });
+
+/** Critical results past the reminder time. Newer ones are already on the doctor's list to sign. */
+const overdueCritical = (doctorFilter) =>
+  unsignedCritical(doctorFilter, minutesAgo(ENV.CRITICAL_REMINDER_MINUTES));
 
 /** Visits from earlier days whose notes were started but never signed. */
 const unsignedVisits = (doctorFilter) => ({
@@ -87,8 +93,7 @@ const findDueFollowUps = async () => {
 };
 
 const remindAboutCriticalResults = async () => {
-  const minutesAgo = (minutes) => new Date(Date.now() - minutes * MINUTE_MS);
-  const waiting = await LaboratoryOrder.find(unsignedCritical({}, minutesAgo(ENV.CRITICAL_REMINDER_MINUTES)))
+  const waiting = await LaboratoryOrder.find(overdueCritical({}))
     .select('orderNumber testName doctorId resultsEnteredAt')
     .limit(200)
     .lean();
@@ -176,7 +181,7 @@ export const runMissedCareChecks = async () => {
 const forDoctor = async ({ doctorId }) => {
   const mine = { doctorId: doctorId ?? null };
   const [criticalResults, visits] = await Promise.all([
-    LaboratoryOrder.find(unsignedCritical(mine))
+    LaboratoryOrder.find(overdueCritical(mine))
       .select('testName resultsEnteredAt patientId')
       .populate(withPatient())
       .sort({ resultsEnteredAt: 1 })
@@ -207,7 +212,7 @@ const forReception = async () => {
 
 const forAdmin = async () => {
   const [criticalResults, visits, followUps] = await Promise.all([
-    LaboratoryOrder.countDocuments(unsignedCritical({})),
+    LaboratoryOrder.countDocuments(overdueCritical({})),
     Encounter.countDocuments(unsignedVisits({})),
     findDueFollowUps(),
   ]);

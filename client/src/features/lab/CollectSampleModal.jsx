@@ -47,7 +47,7 @@ export const CollectSampleModal = ({ order, onClose, onDone }) => {
           label="Accession number"
           hint="Scan the tube's barcode, or leave blank to have one assigned."
           inputClassName="data uppercase"
-          autoFocus
+          data-autofocus
           value={accession}
           onChange={(event) => setAccession(event.target.value)}
         />

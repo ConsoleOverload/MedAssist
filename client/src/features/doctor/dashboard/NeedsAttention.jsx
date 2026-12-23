@@ -3,7 +3,7 @@ import { attentionApi } from '../../../api/index.js';
 import { Badge, Card } from '../../../components/ui/index.js';
 import { useApi } from '../../../hooks/useApi.js';
 import { useFeatures } from '../../../hooks/useFeatures.js';
-import { formatDate, formatDateTime, fullName, plural } from '../../../utils/format.js';
+import { formatDate, formatTime, fullName, plural } from '../../../utils/format.js';
 
 const Item = ({ to, title, detail, tone }) => (
   <li>
@@ -33,8 +33,8 @@ export const NeedsAttention = () => {
             key={order._id}
             to="/doctor/results"
             title={order.testName}
-            detail={`${fullName(order.patientId)}, entered ${formatDateTime(order.resultsEnteredAt)}`}
-            tone={<Badge tone="danger" icon="warning">Critical</Badge>}
+            detail={`${fullName(order.patientId)}, waiting since ${formatTime(order.resultsEnteredAt)}`}
+            tone={<Badge tone="danger" icon="warning">Critical, overdue</Badge>}
           />
         ))}
         {unsignedVisits.map((visit) => (

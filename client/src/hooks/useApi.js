@@ -12,9 +12,10 @@ const SAFETY_NET_MS = 5 * 60000; // live, but covers a missed message or the day
  * loaded again, and answers to older requests are ignored. A null key means "not yet".
  *
  * `topics` lists what the screen shows ('queue', 'lab', 'billing', 'notifications'). It then
- * reloads by itself, quietly, whenever the server says one of them changed.
+ * reloads by itself, quietly, whenever the server says one of them changed. `maxAgeMs` is for
+ * figures that also change with the clock, such as a waiting time.
  */
-export const useApi = (key, fetcher, { topics = '' } = {}) => {
+export const useApi = (key, fetcher, { topics = '', maxAgeMs = Infinity } = {}) => {
   const cacheKey = key === null ? null : JSON.stringify(key);
   const topicList = String(topics);
   const [state, setState] = useState({ key: undefined, data: undefined, error: null });
@@ -72,7 +73,7 @@ export const useApi = (key, fetcher, { topics = '' } = {}) => {
     };
     const timer = setInterval(() => {
       const age = Date.now() - loadedAt.current;
-      if (age >= (getLive() ? SAFETY_NET_MS : FALLBACK_MS)) refresh();
+      if (age >= Math.min(maxAgeMs, getLive() ? SAFETY_NET_MS : FALLBACK_MS)) refresh();
     }, CHECK_MS);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -80,7 +81,7 @@ export const useApi = (key, fetcher, { topics = '' } = {}) => {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [load, topicList]);
+  }, [load, topicList, maxAgeMs]);
 
   const isCurrent = state.key === cacheKey;
   return {
