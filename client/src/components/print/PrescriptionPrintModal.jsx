@@ -48,9 +48,9 @@ export const PrescriptionPrintModal = ({ prescription, onClose }) => {
               <th scope="row" className="px-3 py-2 font-semibold">
                 {medicine.name}
               </th>
-              <td className="data px-3 py-2">{medicine.dosage}</td>
+              <td className="data whitespace-nowrap px-3 py-2">{medicine.dosage}</td>
               <td className="px-3 py-2">{medicine.frequency}</td>
-              <td className="px-3 py-2">{medicine.duration}</td>
+              <td className="whitespace-nowrap px-3 py-2">{medicine.duration}</td>
               <td className="px-3 py-2">{medicine.instructions || '—'}</td>
             </tr>
           ))}

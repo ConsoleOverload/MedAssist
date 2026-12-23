@@ -36,7 +36,7 @@ export const ReceptionistDashboard = () => {
     render: (v) => (
       <>
         {doctorName(v.doctorId)}
-        <span className="block text-xs text-on-surface-variant">Room {v.doctorId?.roomNumber}</span>
+        <span className="block text-xs text-on-surface-variant">{v.doctorId?.roomNumber}</span>
       </>
     ),
   };

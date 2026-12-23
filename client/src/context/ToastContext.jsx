@@ -58,7 +58,7 @@ export const ToastProvider = ({ children }) => {
       <div
         ref={containerRef}
         popover="manual"
-        className="fixed inset-x-4 bottom-4 top-auto m-0 ml-auto w-auto max-w-sm space-y-2 bg-transparent p-0 sm:left-auto sm:w-96"
+        className="fixed inset-x-4 bottom-auto top-3 m-0 mx-auto w-auto max-w-md space-y-2 bg-transparent p-0"
       >
         {toasts.map((toast) => (
           <Toast key={toast.id} toast={toast} onDismiss={() => dismiss(toast.id)} />

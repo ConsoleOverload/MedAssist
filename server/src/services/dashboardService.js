@@ -13,6 +13,9 @@ import { Prescription } from '../models/Prescription.js';
 import { clinicTodayInstants, dateOnlyRange } from '../utils/clinicTime.js';
 import { releasedToPatient } from './labService.js';
 
+const MAX_PENDING_LOADED = 100;
+const MAX_PENDING_SHOWN = 10;
+
 const { ARRIVED, BOOKED, COMPLETED, IN_CONSULTATION } = APPOINTMENT_STATUS;
 
 const countByStatus = async (model, match) => {
@@ -81,7 +84,7 @@ export const getDoctorDashboard = async ({ doctorId }) => {
     LaboratoryOrder.find(pendingFilter)
       .populate([withPatient(), { path: 'resultsEnteredBy', select: 'name' }])
       .sort({ resultsEnteredAt: 1 })
-      .limit(10)
+      .limit(MAX_PENDING_LOADED)
       .lean(),
     LaboratoryOrder.countDocuments(pendingFilter),
     LaboratoryOrder.countDocuments({ ...pendingFilter, 'results.flag': 'critical' }),
@@ -91,6 +94,7 @@ export const getDoctorDashboard = async ({ doctorId }) => {
     .select('appointmentId status vitals')
     .lean();
   const encounterFor = new Map(encounters.map((item) => [item.appointmentId.toString(), item]));
+  const isCritical = (order) => order.results.some((result) => result.flag === 'critical');
   const count = (status) => appointments.filter((item) => item.status === status).length;
 
   return {
@@ -106,7 +110,10 @@ export const getDoctorDashboard = async ({ doctorId }) => {
       ...item,
       encounter: encounterFor.get(item._id.toString()) ?? null,
     })),
-    pendingApprovals,
+    // Critical results first; otherwise longest-waiting first.
+    pendingApprovals: pendingApprovals
+      .sort((a, b) => Number(isCritical(b)) - Number(isCritical(a)))
+      .slice(0, MAX_PENDING_SHOWN),
   };
 };
 

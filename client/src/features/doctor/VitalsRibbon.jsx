@@ -25,11 +25,11 @@ export const VitalsRibbon = ({ vitals, age }) => {
       )}
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {describeVitals(vitals, age).map(({ key, label, value, unit, tone, note }) => (
-          <div key={key} className={clsx('rounded-lg border px-3 py-2', TILE[tone])}>
+          <div key={key} className={clsx('min-w-0 rounded-lg border px-2.5 py-2', TILE[tone])}>
             <dt className="text-xs">{label}</dt>
             <dd>
               <span className="data text-lg font-semibold">{value ?? '—'}</span>
-              {value !== null && <span className="ml-1 text-xs">{unit}</span>}
+              {value !== null && <span className="ml-1 inline-block text-xs">{unit}</span>}
               <span className="flex min-h-4 items-center gap-1 text-xs font-medium">
                 {(tone === 'danger' || tone === 'attention') && <Icon name="warning" className="!text-[14px]" />}
                 {note}

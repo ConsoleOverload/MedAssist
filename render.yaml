@@ -26,3 +26,9 @@ services:
         value: 7d
       - key: CORS_ORIGIN
         sync: false
+      # The website is on another domain (Vercel), so the sign-in cookie must be allowed across sites.
+      - key: COOKIE_SAME_SITE
+        value: none
+      # e.g. America/Chicago. Decides when the clinic's day starts.
+      - key: CLINIC_TIMEZONE
+        sync: false

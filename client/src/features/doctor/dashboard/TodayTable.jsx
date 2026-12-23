@@ -51,7 +51,7 @@ export const TodayTable = ({ visits, onOpen, busy }) => {
               <>
                 <span className="data font-semibold">{visit.startTime}</span>
                 {visit.queueNumber && (
-                  <span className="block text-xs text-on-surface-variant max-md:ml-2 max-md:inline">Token {visit.queueNumber}</span>
+                  <span className="block whitespace-nowrap text-xs text-on-surface-variant max-md:ml-2 max-md:inline">Token {visit.queueNumber}</span>
                 )}
               </>
             ),

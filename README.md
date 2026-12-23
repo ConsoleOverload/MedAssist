@@ -1,158 +1,114 @@
-# MedAssist — Clinical Operations & Patient Care Platform (MERN)
+# MedAssist
 
-A full-stack, enterprise-grade, HIPAA-aligned Clinical Operations and Patient Care OS engineered for modern polyclinics and multi-specialty healthcare centers.
+Clinic operations and patient care in one app: reception queue and booking, doctor's visit notes,
+lab workflow, billing, patient portal and administration.
 
-Built using Node.js, Express, MongoDB (Mongoose), React 18, Vite, and Tailwind CSS.
+Node.js, Express and MongoDB on the server; React 18, Vite and Tailwind CSS in the browser. Plain
+JavaScript throughout.
 
----
+## Run it locally
 
-## 🎨 Design System & Color Palette
-
-MedAssist follows an intentional, clinical-grade visual hierarchy modeled after modern hospital command centers:
-
-| Token | Hex | Role |
-| :--- | :--- | :--- |
-| `primary` | `#004357` | Deep Deep Teal / Brand Command |
-| `primary-container` | `#0d5c75` | Active Navigation Pill / Primary Accents |
-| `inverse-surface` | `#213145` | Clinical Sidebar Surface |
-| `surface` | `#f8f9ff` | Ambient Main Canvas Surface |
-| `surface-container-lowest` | `#ffffff` | Pure White Clinical Cards & Workspace Sheets |
-| `surface-container-low` | `#eff4ff` | Subtle Grouping & Table Rows |
-| `surface-container` | `#e5eeff` | Dividers & Badges |
-| `secondary` | `#006398` | Clinical Secondary Actions & In-Room Counters |
-| `secondary-container` | `#5bb8fe` | Interactive Timeline Bars & Highlights |
-| `tertiary` | `#004730` | Forest Teal for Completed Care / Verified States |
-| `tertiary-fixed` | `#85f8c4` | Live Indicator Pulse & Status Pings |
-| `error` | `#ba1a1a` | Critical Diagnostic Alerts & Allergies |
-| `error-container` | `#ffdad6` | Critical Allergy & Urgent Diagnostic Pills |
-
-Typography is governed by **Inter** for clean legibility and **JetBrains Mono** for medical record numbers (MRNs), accession IDs, and physiological vitals. Icons are provided by **Material Symbols Outlined**.
-
----
-
-## 👥 Five Core Clinical Roles & Capabilities
-
-### 1. Attending Doctor Workspace (`/doctor/dashboard`)
-- **Real-Time Caseload Bar:** Real-time breakdown of today's pulmonary appointments (Completed, In-Room, Waiting).
-- **Active Exam Room Banner:** Live timer, patient banner with MRN, DOB, and critical allergy tags (Aspirin/NSAIDs, Sulfa).
-- **5-Point Vitals Ribbon:** SpO2 Room Air with hypoxia detection, Respiratory Rate, Heart Rate, PEFR (Peak Flow), Blood Pressure.
-- **OPD Queue & Triage Table:** Instant triage status, time slots, patient location, and 1-click "Call In" alerts.
-- **AI Pulmonary Care Summary Rail:** Real-time pre-consultation synthesis consolidating spirometry, inhaler compliance, chest imaging, and clinical next steps.
-- **Pending Approvals Quick Sign Drawer:** Fast review and digital signing of Arterial Blood Gas (ABG) panels and Polysomnography reports.
-- **Full Clinical Encounter Console (`/doctor/encounter/:id`):** SOAP note writing (Subjective, Objective, Assessment, Plan), ICD code selector, stat lab ordering, electronic prescriptions, and Gemini/Local AI visit summarization with clinician approval workflow.
-
-### 2. Reception & Front Desk (`/receptionist/dashboard`)
-- **Queue Orchestration:** Live arrival lobby status, patient token numbering, and transition from arrived to in-consultation.
-- **Appointment Slot Engine (`/receptionist/booking`):** Conflict-free provider schedule calculation respecting working hours and lunch breaks with atomic collision prevention.
-- **Patient Registration (`/receptionist/patients/new`):** Master patient index registration generating unique MRNs.
-- **Billing & Point-of-Sale (`/receptionist/billing`):** Line-item invoice generation, copay recording, payment reconciliation, and printable PDF receipts.
-
-### 3. Laboratory & Diagnostic Operations (`/lab/queue`)
-- **6-Stage Test Lifecycle:**
-  1. `ordered`: Doctor creates stat or routine test order.
-  2. `sample_collected`: Phlebotomy/collection documented with specimen type.
-  3. `in_processing`: Analyzer accessioning.
-  4. `completed_pending_verification`: Technician enters reference ranges and flag results (Normal, High, Low, Critical).
-  5. `verified`: Lab director or senior specialist verification.
-  6. `released`: Released into patient portal and medical record.
-- **Printable Lab Report (`LabReportPrintModal`):** Hospital-headered diagnostic report with patient MRN, specimen details, reference intervals, and technician sign-off.
-
-### 4. Patient Health Portal (`/patient/dashboard`)
-- **Unified Health Summary:** Upcoming consultations, past visits, and balance overview.
-- **Plain-Language AI Medication Guide (`/patient/prescriptions`):** Translates complex pharmacology into patient-friendly instructions, dosing timings, and safety warnings.
-- **Diagnostic Results (`/patient/lab-reports`):** Patient privacy firewall ensuring only verified & released lab reports are accessible.
-- **Printable E-Prescription (`PrescriptionPrintModal`):** Formal clinical prescription with doctor license number and dosage schedule.
-
-### 5. Clinic Administration & Governance (`/admin/dashboard`)
-- **Executive Operations Center:** Real-time KPI analytics, patient volume trends, and revenue metrics.
-- **Staff Directory & Permissions (`/admin/staff`):** Role-based access control management with last-admin deletion protection.
-- **Catalog & Fee Schedules (`/admin/services`):** Dynamic management of consultation fees, diagnostic test pricing, and department rosters.
-- **Immutable Audit Trail (`/admin/audit`):** Append-only log recording actor ID, IP, user agent, clinical action, and resource identifiers.
-
----
-
-## 🚀 Quick Start
-
-### Prerequisites
-- Node.js >= 18
-- MongoDB instance running locally on `localhost:27017` (or MongoDB Atlas URI in `server/.env`)
-
-### Installation & Launch
+You need Node.js 20 or newer, and MongoDB 6.0 or newer.
 
 ```bash
-# 1. Install dependencies for all workspaces
 npm install
-
-# 2. Seed database with realistic clinical demo data
-npm run seed
-
-# 3. Start both backend (port 5001) and frontend (port 3000) concurrently
-npm run dev
+cp server/.env.example server/.env    # set MONGO_URI, or keep the default for a local MongoDB
+npm run seed                          # erases that database and loads demo data
+npm run dev                           # website on :3000, API on :5001
 ```
 
-Visit **`http://localhost:3000`** in your browser.
+**No MongoDB installed?** Skip `npm run seed` and run `npm run db:local` in a second terminal. It
+starts a temporary MongoDB with the demo data already loaded (the first run downloads about 540 MB).
+Everything in it is lost when you stop it.
 
----
+### Demo accounts
 
-## 🔑 Demo Credentials
-
-A quick 1-click role switcher is embedded at the bottom of the sidebar for instant demonstration, or you may log in directly:
+Created by the seed, and offered as buttons on the sign-in page in development only.
 
 | Role | Email | Password |
 | :--- | :--- | :--- |
-| **Doctor** | `doctor@medassist.local` | `DoctorPass123!` |
-| **Clinic Administrator** | `admin@medassist.local` | `AdminPass123!` |
-| **Receptionist** | `receptionist@medassist.local` | `ReceptPass123!` |
-| **Lab Technician** | `labtech@medassist.local` | `LabPass123!` |
-| **Patient** | `patient@medassist.local` | `PatientPass123!` |
+| Doctor | `doctor@medassist.local` | `DoctorPass123!` |
+| Receptionist | `receptionist@medassist.local` | `ReceptPass123!` |
+| Lab technician | `labtech@medassist.local` | `LabPass123!` |
+| Patient | `patient@medassist.local` | `PatientPass123!` |
+| Administrator | `admin@medassist.local` | `AdminPass123!` |
 
----
+## Commands
 
-## 🧪 Automated Testing
+| Command | What it does |
+| :--- | :--- |
+| `npm run dev` | Website and API with live reload |
+| `npm test` | API tests, each against its own temporary MongoDB |
+| `npm run lint` | ESLint for both apps |
+| `npm run build` | Production build of the website into `client/dist` |
+| `npm start` | API; with `NODE_ENV=production` it also serves the built website |
+| `npm run db:local` | Temporary demo database |
+| `npm run db:check` | Read-only check for records that would block the unique indexes |
 
-MedAssist includes backend test suites covering authentication, scheduling conflict prevention, and the 6-stage diagnostic lab lifecycle:
+## Where things are
 
-```bash
-cd server
-npm test
+```
+server/src
+  routes/        URL, allowed roles, validator, controller
+  validators/    what each request may contain (Zod); anything not listed is dropped
+  controllers/   one function per endpoint
+  services/      scheduling, lab lifecycle, numbering, sessions, dashboards, AI, audit
+  models/        Mongoose schemas and indexes
+  middleware/    sign-in, roles, validation, rate limits, errors
+  constants/     roles, statuses and other shared values
+
+client/src
+  features/      auth, doctor, reception, lab, patient, admin (loaded on demand per role)
+  components/    ui (building blocks), shared (patient search, slot picker), print, layout
+  constants/     statuses with their labels and colors, vitals ranges, navigation, clinic details
+  hooks/         useApi (load data), useAction (save data), useForm
+  api/           one HTTP client and the list of endpoints
 ```
 
-Expected output:
-```text
-PASS tests/auth.test.js
-PASS tests/scheduling.test.js
-PASS tests/labLifecycle.test.js
+Every API response has the form `{ success, data, message }`. Lists add `meta` with `page`, `pages`
+and `total`; failed validation adds `details` with one message per field.
 
-Test Suites: 3 passed, 3 total
-Tests:       8 passed, 8 total
-```
+## Rules the server enforces
 
----
+- **Roles.** Each route lists who may call it. The account is re-read on every request, so
+  deactivating someone takes effect at once. The last active administrator cannot be deactivated.
+- **Accounts.** Public sign-up creates patients only. Administrators create staff.
+- **Booking.** A unique index stops two active appointments for the same doctor, day and time.
+- **Lab results.** `ordered`, `sample_collected`, `processing`, `completed_pending_verification`,
+  `verified`, `released`, always in that order. Results are verified by someone other than the person
+  who entered them, and are locked from then on.
+- **Patient privacy.** Patients can only query their own records, only released and verified lab
+  reports, and only signed visit notes.
+- **Audit trail.** Entries can be added and read, never changed or deleted through the app. The
+  database user could still alter them, so restrict direct database access too.
 
-## 🚢 Production Deployment
+## Design tokens
 
-MedAssist supports both **unified monolithic deployment** (single container or Node server) and **decoupled micro-service deployment** (Vercel/Netlify + Backend API):
+Colors are CSS variables in `client/src/styles/index.css`, and Tailwind offers only those
+(`bg-primary`, `text-error`, and so on). Text is Inter; MRNs, accession IDs, vitals and money use
+JetBrains Mono through the `data` class; icons are Material Symbols Outlined.
 
-### Option A: Unified Full-Stack Deployment (Render, Railway, Fly.io, Docker)
-When `NODE_ENV=production`, the Express server automatically serves the production-compiled React client bundle from `client/dist`:
+| Token | Hex | Token | Hex |
+| :--- | :--- | :--- | :--- |
+| `primary` | `#004357` | `secondary` | `#006398` |
+| `primary-container` | `#0d5c75` | `secondary-container` | `#5bb8fe` |
+| `inverse-surface` | `#213145` | `tertiary` | `#004730` |
+| `surface` | `#f8f9ff` | `tertiary-fixed` | `#85f8c4` |
+| `surface-container-lowest` | `#ffffff` | `error` | `#ba1a1a` |
+| `surface-container-low` | `#eff4ff` | `error-container` | `#ffdad6` |
+| `surface-container` | `#e5eeff` | | |
 
-```bash
-# 1. Build client assets
-npm run build
+## Deploying
 
-# 2. Start unified production server
-NODE_ENV=production npm start
-```
+All settings are described in `server/.env.example`. In production the server refuses to start
+without `JWT_SECRET` and `REFRESH_TOKEN_SECRET` of at least 32 characters each.
 
-### Option B: Decoupled Deployment (Frontend on Vercel/Netlify, Backend on Render/Railway)
-* **Frontend (Vercel / Netlify):**
-  * Root Directory: `client`
-  * Build Command: `npm run build`
-  * Output Directory: `dist`
-  * Environment Variable: `VITE_API_BASE_URL=https://your-api.onrender.com/api/v1`
-* **Backend API (Render / Railway / AWS):**
-  * Root Directory: `server`
-  * Build Command: `npm run build`
-  * Start Command: `npm start`
-  * Environment Variables: `MONGO_URI`, `JWT_SECRET`, `CORS_ORIGIN=https://your-frontend.vercel.app`
+**One server.** Run `npm run build`, then `NODE_ENV=production npm start`.
 
+**Website and API on different domains** (for example Vercel and Render, see `render.yaml`):
+
+- Website: set `VITE_API_BASE_URL` to the API's address.
+- API: set `CORS_ORIGIN` to the website's exact address and `COOKIE_SAME_SITE=none`.
+
+Before going live, put your clinic's name and address in `client/src/constants/clinic.js`; they
+appear on printed reports, prescriptions and receipts.

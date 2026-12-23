@@ -66,7 +66,6 @@ Follow-up: ${followUpPlan.instructions || 'Not recorded'}`);
   if (generated) return generated;
 
   return [
-    'VISIT SUMMARY - DRAFT FOR CLINICIAN REVIEW',
     `Presenting concern: ${chiefComplaint || 'Not recorded'}`,
     symptoms.length > 0 && `Reported symptoms: ${symptoms.join(', ')}`,
     soapNotes.subjective && `History: ${soapNotes.subjective}`,
@@ -76,10 +75,9 @@ Follow-up: ${followUpPlan.instructions || 'Not recorded'}`);
     `Diagnoses: ${diagnosisList || 'None recorded.'}`,
     `Plan: ${soapNotes.plan || 'Not recorded.'}`,
     followUpPlan.instructions && `Follow-up: ${followUpPlan.instructions}`,
-    '',
     'Compiled only from the notes recorded in this visit.',
   ]
-    .filter((line) => line !== undefined && line !== false && line !== null)
+    .filter(Boolean)
     .join('\n');
 };
 

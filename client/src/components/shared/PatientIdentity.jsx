@@ -7,8 +7,8 @@ export const PatientCell = ({ patient, detail }) => (
   <div className="min-w-0">
     <p className="font-semibold">{fullName(patient)}</p>
     <p className="text-xs text-on-surface-variant">
-      <span className="data">{patient?.mrn}</span>
-      {ageAndSex(patient) && <span className="ml-2">{ageAndSex(patient)}</span>}
+      <span className="data whitespace-nowrap">{patient?.mrn}</span>
+      {ageAndSex(patient) && <span className="ml-2 whitespace-nowrap">{ageAndSex(patient)}</span>}
       {detail && <span className="ml-2">{detail}</span>}
     </p>
   </div>

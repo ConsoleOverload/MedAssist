@@ -192,6 +192,7 @@ export const EncounterEditor = ({ encounter }) => {
         <div className="sticky bottom-0 z-20 -mx-4 mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-surface-container-high bg-surface-container-lowest px-4 py-3 shadow-raised sm:-mx-6 sm:px-6">
           <p role="status" className="mr-auto text-sm text-on-surface-variant">
             {hasUnsavedNotes ? 'You have unsaved notes' : 'Notes saved'}
+            {newMedications.length > 0 && `, ${plural(newMedications.length, 'medicine')} not issued yet`}
           </p>
           <Button
             variant="outline"
