@@ -81,6 +81,7 @@ export const adminApi = {
   listPermissions: () => api.get('/users/permissions'),
   createStaff: (data) => api.post('/users/staff', data),
   toggleUserStatus: (id) => api.patch(`/users/${id}/toggle-status`),
+  verifyAudit: (receipt) => api.post('/audit/verify', { receipt }),
   listAuditLogs: (params) => api.list('/audit', params),
 };
 

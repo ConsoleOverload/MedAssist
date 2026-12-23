@@ -1,10 +1,14 @@
 import { FEATURES } from '../config/features.js';
 import { logger } from '../utils/logger.js';
+import { sealAuditTrail } from './auditSealService.js';
 import { runMissedCareChecks } from './missedCareService.js';
 
 const EVERY_MS = 60 * 1000;
 
-const JOBS = [{ name: 'Missed care checks', isOn: FEATURES.missedCare, run: runMissedCareChecks }];
+const JOBS = [
+  { name: 'Missed care checks', isOn: FEATURES.missedCare, run: runMissedCareChecks },
+  { name: 'Audit sealing', isOn: FEATURES.auditSeals, run: () => sealAuditTrail() },
+];
 
 /** Runs each switched-on job every minute, never overlapping itself. Returns a stop function. */
 export const startJobs = () => {

@@ -4,6 +4,7 @@ process.env.NODE_ENV = 'test';
 process.env.CLINIC_TIMEZONE = 'UTC';
 process.env.AUTH_RATE_LIMIT ??= '1000';
 process.env.GEMINI_API_KEY = '';
+process.env.AUDIT_SEAL_KEY ??= 'test-only-seal-key';
 
 const { MongoMemoryServer } = await import('mongodb-memory-server-core');
 const { LOCAL_MONGO_VERSION } = await import('../src/constants/localMongo.js');

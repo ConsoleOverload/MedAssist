@@ -6,6 +6,7 @@ import { AUDIT_OUTCOME, toOptions } from '../../constants/status.js';
 import { useApi } from '../../hooks/useApi.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { formatDate } from '../../utils/format.js';
+import { VerifyAudit } from './VerifyAudit.jsx';
 
 const OUTCOME_OPTIONS = toOptions(AUDIT_OUTCOME);
 
@@ -29,6 +30,7 @@ export const AuditLogsPage = () => {
         title="Audit trail"
         description="Every sign-in, record view and clinical action. Entries cannot be changed or deleted."
       />
+      <VerifyAudit />
       <Card flush>
         <div className="flex flex-wrap gap-3 border-b border-surface-container p-4">
           <Input

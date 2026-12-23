@@ -84,4 +84,13 @@ export const auditListQuery = listQuery({
   outcome: optional(oneOf('Outcome', AUDIT_OUTCOMES)),
 });
 
+export const verifyAuditBody = z.object({
+  receipt: z
+    .object({
+      seal: z.number().int().min(1),
+      signature: z.string().regex(/^[a-f\d]{64}$/, 'This is not a valid receipt'),
+    })
+    .optional(),
+});
+
 export const notificationParams = z.object({ id: z.union([z.literal('all'), objectId()]) });

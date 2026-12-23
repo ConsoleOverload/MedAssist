@@ -12,6 +12,7 @@ import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
 import { Invoice } from '../models/Invoice.js';
 import { Notification } from '../models/Notification.js';
 import { AuditLog } from '../models/AuditLog.js';
+import { AuditSeal } from '../models/AuditSeal.js';
 import { Counter } from '../models/Counter.js';
 import { Reminder } from '../models/Reminder.js';
 import { RefreshSession } from '../models/RefreshSession.js';
@@ -37,6 +38,7 @@ export const loadDemoData = async () => {
     Reminder.deleteMany({}),
     // The model refuses deletes, so resetting demo data has to go around it.
     AuditLog.collection.deleteMany({}),
+    AuditSeal.collection.deleteMany({}),
   ]);
 
   // 1. Departments
@@ -532,6 +534,29 @@ export const loadDemoData = async () => {
     finalizedAt: pastDate,
     finalizedBy: doctor1User._id,
   });
+
+  // Enough finished visits for waiting times to be estimated
+  await Appointment.insertMany(
+    Array.from({ length: 12 }, (_, index) => {
+      const day = new Date(pastDate.getTime() - (index + 1) * 24 * 60 * 60 * 1000);
+      const startedAt = new Date(day.getTime() + 15 * 3600 * 1000);
+      return {
+        appointmentNumber: `APT-DEMO-${String(index + 1).padStart(3, '0')}`,
+        patientId: patient3._id,
+        doctorId: doctor1._id,
+        departmentId: departments[0]._id,
+        appointmentDate: day,
+        startTime: '10:00',
+        endTime: '10:30',
+        status: 'completed',
+        reason: 'Allergic rhinitis review',
+        checkInTime: new Date(startedAt.getTime() - 15 * 60 * 1000),
+        consultationStartTime: startedAt,
+        completedTime: new Date(startedAt.getTime() + (12 + (index % 6) * 2) * 60 * 1000),
+        bookedBy: receptionistUser._id,
+      };
+    })
+  );
 
   // A child who is due for a follow-up that nobody has booked, for reception's call list
   const aptFollowUp = await Appointment.create({

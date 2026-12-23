@@ -81,6 +81,7 @@ describe('Who can see and do what', () => {
       ['POST', '/users/staff', 'staff.manage'],
       ['PATCH', `/users/${ID}/toggle-status`, 'staff.manage'],
       ['GET', '/audit', 'audit.view'],
+      ['POST', '/audit/verify', 'audit.view'],
       ['GET', '/attention', 'attention.view'],
       ['POST', `/attention/follow-ups/${ID}/settle`, 'followUps.settle'],
       ['POST', '/prescriptions/check', 'prescriptions.issue'],

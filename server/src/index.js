@@ -10,6 +10,7 @@ const start = async () => {
   await connectDB();
   const indexed = await backfillSearchKeys();
   if (indexed > 0) logger.info(`Made ${indexed} existing patients searchable`);
+  if (!ENV.AUDIT_SEAL_KEY) logger.warn('AUDIT_SEAL_KEY is not set, so the audit trail is not being sealed');
   const stopJobs = startJobs();
   const server = createApp().listen(ENV.PORT, () => {
     logger.info(`MedAssist API listening on http://localhost:${ENV.PORT}/api/v1`);
