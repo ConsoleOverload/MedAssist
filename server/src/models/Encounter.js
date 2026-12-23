@@ -104,6 +104,9 @@ const encounterSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
     },
+    // Goes up with every saved change, so a stale browser tab cannot overwrite newer notes.
+    revision: { type: Number, default: 0 },
+    lastEditedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     amendmentReason: {
       type: String,
       default: '',

@@ -1,5 +1,10 @@
 import { AI_SUMMARY_STATUS, LAB_STATUS, ROLES, SIGNED_ENCOUNTER_STATUSES } from '../constants/index.js';
-import { withDoctor } from '../constants/projections.js';
+import {
+  HIDDEN_FROM_RECEPTION,
+  patientFieldsFor,
+  withDoctor,
+  withoutClinicalFields,
+} from '../constants/projections.js';
 import { Appointment } from '../models/Appointment.js';
 import { Encounter } from '../models/Encounter.js';
 import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
@@ -15,6 +20,8 @@ import { sendSuccess } from '../utils/response.js';
 
 const withFullName = (patient) => ({ ...patient, fullName: `${patient.firstName} ${patient.lastName}` });
 
+const isReception = (req) => req.user.role === ROLES.RECEPTIONIST;
+
 export const listPatients = async (req, res) => {
   const { search, page, limit } = req.query;
   const filter = { isActive: true };
@@ -29,12 +36,20 @@ export const listPatients = async (req, res) => {
     });
   }
 
-  const { items, meta } = await paginate(Patient, filter, { page, limit, sort: { createdAt: -1 } });
+  const { items, meta } = await paginate(Patient, filter, {
+    page,
+    limit,
+    sort: { createdAt: -1 },
+    select: patientFieldsFor(req.user.role),
+  });
   return sendSuccess(res, items.map(withFullName), 'Patients retrieved', 200, meta);
 };
 
 export const getPatientById = async (req, res) => {
-  const patient = await Patient.findById(req.params.id).populate('userId', 'email name role avatar').lean();
+  const patient = await Patient.findById(req.params.id)
+    .select(isReception(req) ? HIDDEN_FROM_RECEPTION : '')
+    .populate('userId', 'email name role avatar')
+    .lean();
   if (!patient) throw notFound('Patient');
 
   await recordAudit(req, {
@@ -63,21 +78,29 @@ export const createPatient = async (req, res) => {
     resourceId: patient._id,
     details: { mrn: patient.mrn },
   });
-  return sendSuccess(res, patient, 'Patient registered successfully', 201);
+  const created = patient.toObject();
+  return sendSuccess(
+    res,
+    isReception(req) ? withoutClinicalFields(created) : created,
+    'Patient registered successfully',
+    201
+  );
 };
 
 export const updatePatient = async (req, res) => {
-  const patient = await Patient.findByIdAndUpdate(req.params.id, req.body, {
+  // Reception cannot see allergies or conditions, so it must not be able to overwrite them either.
+  const changes = isReception(req) ? withoutClinicalFields(req.body) : req.body;
+  const patient = await Patient.findByIdAndUpdate(req.params.id, changes, {
     returnDocument: 'after',
     runValidators: true,
-  });
+  }).select(isReception(req) ? HIDDEN_FROM_RECEPTION : '');
   if (!patient) throw notFound('Patient');
 
   await recordAudit(req, {
     action: 'PATIENT_UPDATE',
     resourceType: 'Patient',
     resourceId: patient._id,
-    details: { fields: Object.keys(req.body) },
+    details: { fields: Object.keys(changes) },
   });
   return sendSuccess(res, patient, 'Patient details updated');
 };

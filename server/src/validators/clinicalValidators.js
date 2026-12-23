@@ -9,6 +9,7 @@ import {
   optional,
   optionalNumber,
   optionalText,
+  requestId,
   text,
 } from './common.js';
 
@@ -59,7 +60,11 @@ export const encounterDraftBody = z.object({
     })
     .optional(),
   amendmentReason: optionalText('Amendment reason', 1000),
+  revision: z.number().int().min(0).optional(),
+  isAutosave: z.boolean().optional(),
 });
+
+export const finalizeBody = z.object({ revision: z.number().int().min(0).optional() });
 
 export const approveSummaryBody = z.object({ approvedText: optionalText('Summary', 20000) });
 
@@ -70,6 +75,7 @@ export const prescriptionListQuery = listQuery({
 });
 
 export const createPrescriptionBody = z.object({
+  requestId,
   encounterId: objectId('Encounter'),
   patientId: objectId('Patient'),
   doctorId: optional(objectId('Doctor')),
@@ -101,6 +107,7 @@ export const labListQuery = listQuery({
 });
 
 export const createLabOrderBody = z.object({
+  requestId,
   encounterId: optional(objectId('Encounter')),
   patientId: objectId('Patient'),
   doctorId: optional(objectId('Doctor')),

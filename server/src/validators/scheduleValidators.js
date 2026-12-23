@@ -10,6 +10,7 @@ import {
   oneOf,
   optional,
   optionalText,
+  requestId,
 } from './common.js';
 
 export const appointmentListQuery = listQuery({
@@ -22,6 +23,7 @@ export const appointmentListQuery = listQuery({
 export const queueQuery = z.object({ doctorId: optional(objectId('Doctor')) });
 
 export const bookAppointmentBody = z.object({
+  requestId,
   doctorId: objectId('Doctor'),
   patientId: optional(objectId('Patient')),
   appointmentDate: calendarDate('Appointment date'),

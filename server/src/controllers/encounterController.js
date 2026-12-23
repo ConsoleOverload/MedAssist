@@ -52,29 +52,59 @@ export const getEncounterByAppointment = async (req, res) => {
   return sendSuccess(res, encounter);
 };
 
-export const saveEncounterDraft = async (req, res) => {
-  const { amendmentReason, ...changes } = req.body;
-  const encounter = await findEncounter(req.params.id);
+const STALE_MESSAGE = 'These notes were changed somewhere else since you opened them.';
+const AUTOSAVE_AUDIT_GAP_MS = 5 * 60 * 1000;
 
-  if (encounter.status !== ENCOUNTER_STATUS.DRAFT) {
-    if (!amendmentReason) {
-      throw new AppError('This visit is signed. Give a reason to amend it.', 403);
-    }
-    encounter.status = ENCOUNTER_STATUS.AMENDED;
-    encounter.amendmentReason = amendmentReason;
+const withoutUndefined = (object) =>
+  Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined));
+
+/** Matches a revision, treating records from before revisions existed as revision 0. */
+const atRevision = (revision) => ({ revision: revision === 0 ? { $in: [0, null] } : revision });
+
+export const saveEncounterDraft = async (req, res) => {
+  const { amendmentReason, revision, isAutosave, ...notes } = req.body;
+  const encounter = await findEncounter(req.params.id);
+  const isAmendment = encounter.status !== ENCOUNTER_STATUS.DRAFT;
+
+  if (isAmendment && !amendmentReason) {
+    throw new AppError('This visit is signed. Give a reason to amend it.', 403);
+  }
+  if (revision !== undefined && revision !== encounter.revision) {
+    throw new AppError(STALE_MESSAGE, 409);
   }
 
-  encounter.set(changes);
-  await encounter.save();
+  const changes = withoutUndefined(notes);
+  if (changes.vitals) changes.vitals = withoutUndefined(changes.vitals);
+  if (isAmendment) {
+    Object.assign(changes, { status: ENCOUNTER_STATUS.AMENDED, amendmentReason });
+  }
 
-  const isAmendment = encounter.status === ENCOUNTER_STATUS.AMENDED;
-  await auditEncounter(req, isAmendment ? 'ENCOUNTER_AMENDED' : 'ENCOUNTER_DRAFT_SAVE', encounter);
-  return sendSuccess(res, encounter, isAmendment ? 'Amendment saved' : 'Draft saved');
+  const saved = await Encounter.findOneAndUpdate(
+    { _id: encounter._id, status: encounter.status, ...atRevision(encounter.revision) },
+    { $set: { ...changes, lastEditedBy: req.user.userId }, $inc: { revision: 1 } },
+    { returnDocument: 'after', runValidators: true }
+  );
+  if (!saved) throw new AppError(STALE_MESSAGE, 409);
+
+  // Autosave runs every few seconds while typing; one audit entry per five minutes is enough.
+  const isRoutineAutosave =
+    isAutosave &&
+    encounter.lastEditedBy?.equals(req.user.userId) &&
+    Date.now() - encounter.updatedAt.getTime() < AUTOSAVE_AUDIT_GAP_MS;
+  if (!isRoutineAutosave) {
+    await auditEncounter(req, isAmendment ? 'ENCOUNTER_AMENDED' : 'ENCOUNTER_DRAFT_SAVE', saved);
+  }
+  return sendSuccess(res, saved, isAmendment ? 'Amendment saved' : 'Draft saved');
 };
 
 export const finalizeEncounter = async (req, res) => {
+  const { revision } = req.body;
   const encounter = await Encounter.findOneAndUpdate(
-    { _id: req.params.id, status: { $ne: ENCOUNTER_STATUS.FINALIZED } },
+    {
+      _id: req.params.id,
+      status: { $ne: ENCOUNTER_STATUS.FINALIZED },
+      ...(revision === undefined ? {} : atRevision(revision)),
+    },
     {
       $set: {
         status: ENCOUNTER_STATUS.FINALIZED,
@@ -85,8 +115,9 @@ export const finalizeEncounter = async (req, res) => {
     { returnDocument: 'after' }
   );
   if (!encounter) {
-    await findEncounter(req.params.id);
-    throw new AppError('This visit has already been signed.', 409);
+    const current = await findEncounter(req.params.id);
+    const isSigned = current.status === ENCOUNTER_STATUS.FINALIZED;
+    throw new AppError(isSigned ? 'This visit has already been signed.' : STALE_MESSAGE, 409);
   }
 
   await Appointment.updateOne(

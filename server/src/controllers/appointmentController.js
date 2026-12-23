@@ -4,11 +4,12 @@ import {
   APPOINTMENT_TRANSITIONS,
   ROLES,
 } from '../constants/index.js';
-import { PATIENT_CLINICAL, withDoctor, withPatient } from '../constants/projections.js';
+import { patientFieldsFor, withDoctor, withPatient } from '../constants/projections.js';
 import { Appointment } from '../models/Appointment.js';
 import { Doctor } from '../models/Doctor.js';
 import { Patient } from '../models/Patient.js';
 import { recordAudit } from '../services/auditService.js';
+import { createOnce } from '../services/createOnce.js';
 import { notify } from '../services/notificationService.js';
 import {
   findNextFreeSlot,
@@ -49,7 +50,7 @@ export const listAppointments = async (req, res) => {
     limit,
     sort: { appointmentDate: -1, startTime: 1 },
     populate: [
-      withPatient(role === ROLES.RECEPTIONIST ? undefined : PATIENT_CLINICAL),
+      withPatient(patientFieldsFor(role)),
       withDoctor,
       { path: 'serviceId', select: 'name fee durationMinutes' },
     ],
@@ -63,7 +64,7 @@ export const getWaitingQueue = async (req, res) => {
   if (doctorId) filter.doctorId = doctorId;
 
   const queue = await Appointment.find(filter)
-    .populate([withPatient(PATIENT_CLINICAL), withDoctor])
+    .populate([withPatient(patientFieldsFor(req.user.role)), withDoctor])
     .sort({ queueNumber: 1, checkInTime: 1 })
     .limit(200)
     .lean();
@@ -71,7 +72,7 @@ export const getWaitingQueue = async (req, res) => {
 };
 
 export const bookAppointment = async (req, res) => {
-  const { doctorId, startTime, serviceId, departmentId, reason, notes, status } = req.body;
+  const { doctorId, startTime, serviceId, departmentId, reason, notes, status, requestId } = req.body;
   const isPatient = req.user.role === ROLES.PATIENT;
   const isWalkIn = status === ARRIVED;
 
@@ -98,36 +99,41 @@ export const bookAppointment = async (req, res) => {
     return slot;
   };
 
-  const details = {
-    appointmentNumber: await nextAppointmentNumber(day),
-    patientId,
-    doctorId,
-    departmentId: departmentId || doctor.departmentId,
-    serviceId,
-    appointmentDate,
-    reason: reason || 'Consultation',
-    notes,
-    status: isWalkIn ? ARRIVED : BOOKED,
-    checkInTime: isWalkIn ? new Date() : undefined,
-    queueNumber: isWalkIn ? await nextQueueToken(doctorId, appointmentDate) : null,
-    bookedBy: req.user.userId,
+  const book = async (requestKey) => {
+    const details = {
+      requestKey,
+      appointmentNumber: await nextAppointmentNumber(day),
+      patientId,
+      doctorId,
+      departmentId: departmentId || doctor.departmentId,
+      serviceId,
+      appointmentDate,
+      reason: reason || 'Consultation',
+      notes,
+      status: isWalkIn ? ARRIVED : BOOKED,
+      checkInTime: isWalkIn ? new Date() : undefined,
+      queueNumber: isWalkIn ? await nextQueueToken(doctorId, appointmentDate) : null,
+      bookedBy: req.user.userId,
+    };
+
+    for (let attempt = 1; ; attempt += 1) {
+      const slot = await pickSlot();
+      try {
+        return await Appointment.create({ ...details, startTime: slot.startTime, endTime: slot.endTime });
+      } catch (error) {
+        // Someone took this slot first. A walk-in can move to the next one; a booking cannot.
+        const canRetry = isWalkIn && isSlotCollision(error) && attempt < MAX_WALK_IN_ATTEMPTS;
+        if (!canRetry) throw error;
+      }
+    }
   };
 
-  let appointment;
-  for (let attempt = 1; !appointment; attempt += 1) {
-    const slot = await pickSlot();
-    try {
-      appointment = await Appointment.create({
-        ...details,
-        startTime: slot.startTime,
-        endTime: slot.endTime,
-      });
-    } catch (error) {
-      // Someone took this slot first. A walk-in can move to the next one; a booking cannot.
-      const canRetry = isWalkIn && isSlotCollision(error) && attempt < MAX_WALK_IN_ATTEMPTS;
-      if (!canRetry) throw error;
-    }
-  }
+  const { record: appointment, isRepeat } = await createOnce(
+    Appointment,
+    { requestId, userId: req.user.userId },
+    book
+  );
+  if (isRepeat) return sendSuccess(res, appointment, 'Appointment booked successfully');
 
   const when = `${day} at ${appointment.startTime}`;
   await Promise.all([
@@ -174,7 +180,7 @@ export const updateAppointmentStatus = async (req, res) => {
   const filter = { _id: req.params.id };
   if (isPatient) filter.patientId = req.user.patientId ?? null;
 
-  const appointment = await Appointment.findOne(filter).populate([withPatient(PATIENT_CLINICAL), withDoctor]);
+  const appointment = await Appointment.findOne(filter).populate([withPatient(patientFieldsFor(req.user.role)), withDoctor]);
   if (!appointment) throw notFound('Appointment');
 
   const previousStatus = appointment.status;
@@ -207,7 +213,7 @@ export const updateAppointmentStatus = async (req, res) => {
     { _id: appointment._id, status: previousStatus },
     { $set: changes },
     { returnDocument: 'after' }
-  ).populate([withPatient(PATIENT_CLINICAL), withDoctor]);
+  ).populate([withPatient(patientFieldsFor(req.user.role)), withDoctor]);
   if (!updated) {
     throw new AppError('Someone else has just updated this appointment. Please refresh.', 409);
   }

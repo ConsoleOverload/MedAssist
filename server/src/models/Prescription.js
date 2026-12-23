@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { PRESCRIPTION_STATUSES } from '../constants/index.js';
+import { withRequestKey } from '../services/createOnce.js';
 
 const prescriptionSchema = new mongoose.Schema(
   {
@@ -72,5 +73,7 @@ const prescriptionSchema = new mongoose.Schema(
 prescriptionSchema.index({ patientId: 1, createdAt: -1 });
 prescriptionSchema.index({ patientId: 1, status: 1 });
 prescriptionSchema.index({ doctorId: 1, createdAt: -1 });
+
+prescriptionSchema.plugin(withRequestKey);
 
 export const Prescription = mongoose.model('Prescription', prescriptionSchema);

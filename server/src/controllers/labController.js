@@ -4,6 +4,7 @@ import { Doctor } from '../models/Doctor.js';
 import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
 import { Patient } from '../models/Patient.js';
 import { recordAudit } from '../services/auditService.js';
+import { createOnce } from '../services/createOnce.js';
 import { advanceLabOrder, releasedToPatient } from '../services/labService.js';
 import { notify } from '../services/notificationService.js';
 import { nextAccessionNumber, nextLabOrderNumber } from '../services/sequenceService.js';
@@ -58,12 +59,21 @@ export const createLabOrder = async (req, res) => {
   if (!doctorId) throw new AppError('Choose the ordering doctor.', 422);
   if (!(await Patient.exists({ _id: req.body.patientId }))) throw notFound('Patient');
 
-  const order = await LaboratoryOrder.create({
-    ...req.body,
-    doctorId,
-    orderNumber: await nextLabOrderNumber(),
-    status: LAB_STATUS.ORDERED,
-  });
+  const { requestId, ...details } = req.body;
+  const { record: order, isRepeat } = await createOnce(
+    LaboratoryOrder,
+    { requestId, userId: req.user.userId },
+    async (requestKey) =>
+      LaboratoryOrder.create({
+        ...details,
+        doctorId,
+        requestKey,
+        orderNumber: await nextLabOrderNumber(),
+        status: LAB_STATUS.ORDERED,
+      })
+  );
+  if (isRepeat) return sendSuccess(res, order, 'Lab test ordered');
+
   await auditOrder(req, 'LAB_ORDER_CREATE', order, {
     orderNumber: order.orderNumber,
     testCode: order.testCode,

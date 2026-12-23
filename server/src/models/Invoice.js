@@ -5,6 +5,7 @@ import {
   INVOICE_STATUSES,
   PAYMENT_METHODS,
 } from '../constants/index.js';
+import { withRequestKey } from '../services/createOnce.js';
 
 const invoiceItemSchema = new mongoose.Schema({
   description: { type: String, required: true },
@@ -30,6 +31,7 @@ const paymentRecordSchema = new mongoose.Schema({
   paidAt: { type: Date, default: Date.now },
   receivedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   notes: { type: String, default: '' },
+  requestKey: { type: String, select: false },
 });
 
 const invoiceSchema = new mongoose.Schema(
@@ -111,5 +113,7 @@ const invoiceSchema = new mongoose.Schema(
 invoiceSchema.index({ patientId: 1, createdAt: -1 });
 invoiceSchema.index({ status: 1, createdAt: -1 });
 invoiceSchema.index({ createdAt: -1 });
+
+invoiceSchema.plugin(withRequestKey);
 
 export const Invoice = mongoose.model('Invoice', invoiceSchema);

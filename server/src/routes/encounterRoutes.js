@@ -14,6 +14,7 @@ import {
   appointmentParams,
   approveSummaryBody,
   encounterDraftBody,
+  finalizeBody,
 } from '../validators/clinicalValidators.js';
 import { idParams } from '../validators/common.js';
 
@@ -31,7 +32,9 @@ router.put(
   validate({ params: idParams, body: encounterDraftBody }),
   asyncHandler(saveEncounterDraft)
 );
-router.post('/:id/finalize', validate({ params: idParams }), asyncHandler(finalizeEncounter));
+router.post(
+  '/:id/finalize',
+  validate({ params: idParams, body: finalizeBody }), asyncHandler(finalizeEncounter));
 router.post('/:id/ai-summary', validate({ params: idParams }), asyncHandler(requestAISummary));
 router.post(
   '/:id/ai-summary/approve',

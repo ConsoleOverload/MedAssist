@@ -6,7 +6,17 @@ import {
   PAYMENT_METHODS,
   SERVICE_CATEGORIES,
 } from '../constants/index.js';
-import { listQuery, notes, number, objectId, oneOf, optional, optionalText, text } from './common.js';
+import {
+  listQuery,
+  notes,
+  number,
+  objectId,
+  oneOf,
+  optional,
+  optionalText,
+  requestId,
+  text,
+} from './common.js';
 
 export const invoiceListQuery = listQuery({
   patientId: optional(objectId('Patient')),
@@ -14,6 +24,7 @@ export const invoiceListQuery = listQuery({
 });
 
 export const createInvoiceBody = z.object({
+  requestId,
   patientId: objectId('Patient'),
   appointmentId: optional(objectId('Appointment')),
   encounterId: optional(objectId('Encounter')),
@@ -33,6 +44,7 @@ export const createInvoiceBody = z.object({
 });
 
 export const recordPaymentBody = z.object({
+  requestId,
   amount: number('Payment amount', 0.01, 10000000),
   method: optional(oneOf('Payment method', PAYMENT_METHODS)),
   transactionReference: notes('Reference', 100),

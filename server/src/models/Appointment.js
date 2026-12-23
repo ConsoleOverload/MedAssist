@@ -4,6 +4,7 @@ import {
   APPOINTMENT_STATUS,
   APPOINTMENT_STATUSES,
 } from '../constants/index.js';
+import { withRequestKey } from '../services/createOnce.js';
 
 const appointmentSchema = new mongoose.Schema(
   {
@@ -100,5 +101,7 @@ appointmentSchema.index(
 appointmentSchema.index({ appointmentDate: 1, status: 1 });
 appointmentSchema.index({ doctorId: 1, appointmentDate: 1, status: 1 });
 appointmentSchema.index({ patientId: 1, appointmentDate: -1 });
+
+appointmentSchema.plugin(withRequestKey);
 
 export const Appointment = mongoose.model('Appointment', appointmentSchema);

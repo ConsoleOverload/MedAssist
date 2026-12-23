@@ -5,13 +5,14 @@ import { Patient } from '../models/Patient.js';
 import { Prescription } from '../models/Prescription.js';
 import { explainPrescription } from '../services/aiService.js';
 import { recordAudit } from '../services/auditService.js';
+import { createOnce } from '../services/createOnce.js';
 import { notify } from '../services/notificationService.js';
 import { nextPrescriptionNumber } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { paginate } from '../utils/query.js';
 import { sendSuccess } from '../utils/response.js';
 
-const details = [
+const prescriptionDetails = [
   withPatient(PATIENT_CLINICAL),
   withDoctor,
   { path: 'encounterId', select: 'encounterNumber encounterDate' },
@@ -34,31 +35,39 @@ export const listPrescriptions = async (req, res) => {
     page,
     limit,
     sort: { createdAt: -1 },
-    populate: details,
+    populate: prescriptionDetails,
   });
   return sendSuccess(res, items, 'Prescriptions retrieved', 200, meta);
 };
 
 export const getPrescriptionById = async (req, res) => {
-  const prescription = await Prescription.findOne(visibleTo(req.user, req.params.id)).populate(details).lean();
+  const prescription = await Prescription.findOne(visibleTo(req.user, req.params.id)).populate(prescriptionDetails).lean();
   if (!prescription) throw notFound('Prescription');
   return sendSuccess(res, prescription);
 };
 
 export const createPrescription = async (req, res) => {
-  const { encounterId, patientId } = req.body;
+  const { requestId, ...details } = req.body;
+  const { encounterId, patientId } = details;
   const doctorId = req.body.doctorId || req.user.doctorId;
   if (!doctorId) throw new AppError('Choose the prescribing doctor.', 422);
   if (!(await Encounter.exists({ _id: encounterId, patientId }))) {
     throw new AppError('This visit does not belong to the selected patient.', 422);
   }
 
-  const prescription = await Prescription.create({
-    ...req.body,
-    doctorId,
-    prescriptionNumber: await nextPrescriptionNumber(),
-  });
+  const { record: prescription, isRepeat } = await createOnce(
+    Prescription,
+    { requestId, userId: req.user.userId },
+    async (requestKey) =>
+      Prescription.create({
+        ...details,
+        doctorId,
+        requestKey,
+        prescriptionNumber: await nextPrescriptionNumber(),
+      })
+  );
   const { prescriptionNumber } = prescription;
+  if (isRepeat) return sendSuccess(res, prescription, `Prescription ${prescriptionNumber} issued`);
 
   const patient = await Patient.findById(patientId).select('userId').lean();
   await notify({

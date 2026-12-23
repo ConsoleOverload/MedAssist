@@ -60,6 +60,9 @@ export const dateOfBirth = calendarDate('Date of birth').refine(
 export const clockTime = (label) =>
   z.string(`${label} is required`).regex(/^([01]\d|2[0-3]):[0-5]\d$/, `${label} must be HH:mm`);
 
+/** Identifies one submission, so that sending it again cannot create a second record. */
+export const requestId = z.uuid('Request ID is not valid').optional();
+
 export const idParams = z.object({ id: objectId() });
 
 /** Query schema for list endpoints: always has a page and a bounded limit. */

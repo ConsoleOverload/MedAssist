@@ -6,6 +6,7 @@ import {
   LAB_STATUS,
   LAB_STATUSES,
 } from '../constants/index.js';
+import { withRequestKey } from '../services/createOnce.js';
 
 const testResultParameterSchema = new mongoose.Schema({
   parameter: { type: String, required: true }, // e.g., "Hemoglobin", "Fasting Glucose"
@@ -133,5 +134,7 @@ laboratoryOrderSchema.index({ status: 1, releasedAt: -1 });
 laboratoryOrderSchema.index({ patientId: 1, status: 1, createdAt: -1 });
 laboratoryOrderSchema.index({ doctorId: 1, status: 1, resultsEnteredAt: 1 });
 laboratoryOrderSchema.index({ encounterId: 1 });
+
+laboratoryOrderSchema.plugin(withRequestKey);
 
 export const LaboratoryOrder = mongoose.model('LaboratoryOrder', laboratoryOrderSchema);

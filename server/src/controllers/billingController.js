@@ -3,6 +3,7 @@ import { PATIENT_BILLING, withName, withPatient } from '../constants/projections
 import { Invoice } from '../models/Invoice.js';
 import { Patient } from '../models/Patient.js';
 import { recordAudit } from '../services/auditService.js';
+import { createOnce, requestKey } from '../services/createOnce.js';
 import { notify } from '../services/notificationService.js';
 import { nextInvoiceNumber, nextReceiptNumber } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
@@ -61,21 +62,28 @@ export const createInvoice = async (req, res) => {
   if (discount > subtotal) throw new AppError('The discount cannot be more than the subtotal.', 422);
   const totalAmount = roundMoney(subtotal - discount + tax);
 
-  const invoice = await Invoice.create({
-    invoiceNumber: await nextInvoiceNumber(),
-    patientId,
-    appointmentId,
-    encounterId,
-    items,
-    subtotal,
-    discount,
-    tax,
-    totalAmount,
-    paidAmount: 0,
-    balanceAmount: totalAmount,
-    status: totalAmount === 0 ? INVOICE_STATUS.PAID : INVOICE_STATUS.PENDING,
-    createdBy: req.user.userId,
-  });
+  const { record: invoice, isRepeat } = await createOnce(
+    Invoice,
+    { requestId: req.body.requestId, userId: req.user.userId },
+    async (key) =>
+      Invoice.create({
+        requestKey: key,
+        invoiceNumber: await nextInvoiceNumber(),
+        patientId,
+        appointmentId,
+        encounterId,
+        items,
+        subtotal,
+        discount,
+        tax,
+        totalAmount,
+        paidAmount: 0,
+        balanceAmount: totalAmount,
+        status: totalAmount === 0 ? INVOICE_STATUS.PAID : INVOICE_STATUS.PENDING,
+        createdBy: req.user.userId,
+      })
+  );
+  if (isRepeat) return sendSuccess(res, invoice, 'Invoice created');
 
   await notify({
     userId: patient.userId,
@@ -96,6 +104,13 @@ export const createInvoice = async (req, res) => {
 export const recordPayment = async (req, res) => {
   const { method = 'cash', transactionReference = '', notes = '' } = req.body;
   const amount = roundMoney(req.body.amount);
+
+  // A repeat of a payment that already went through returns the invoice as it stands.
+  const key = req.body.requestId && requestKey(req.user.userId, req.body.requestId);
+  const findRepeat = () =>
+    key && Invoice.findOne({ _id: req.params.id, 'payments.requestKey': key }).populate(details).lean();
+  const repeat = await findRepeat();
+  if (repeat) return sendSuccess(res, repeat, 'This payment is already recorded.');
 
   const invoice = await Invoice.findById(req.params.id).lean();
   if (!invoice) throw notFound('Invoice');
@@ -126,6 +141,7 @@ export const recordPayment = async (req, res) => {
           notes,
           paidAt: new Date(),
           receivedBy: req.user.userId,
+          requestKey: key || undefined,
         },
       },
       $set: {
@@ -137,6 +153,8 @@ export const recordPayment = async (req, res) => {
     { returnDocument: 'after', runValidators: true }
   ).populate(details);
   if (!updated) {
+    const sameRequest = await findRepeat();
+    if (sameRequest) return sendSuccess(res, sameRequest, 'This payment is already recorded.');
     throw new AppError('Another payment was just recorded on this invoice. Please refresh and check.', 409);
   }
 
