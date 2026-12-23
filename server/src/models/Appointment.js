@@ -65,6 +65,11 @@ const appointmentSchema = new mongoose.Schema(
     checkInTime: {
       type: Date,
     },
+    // Minutes estimated at check-in: `raw` from visit lengths alone, `shown` after correction.
+    waitEstimate: {
+      raw: { type: Number },
+      shown: { type: Number },
+    },
     consultationStartTime: {
       type: Date,
     },
@@ -101,6 +106,7 @@ appointmentSchema.index(
 appointmentSchema.index({ appointmentDate: 1, status: 1 });
 appointmentSchema.index({ doctorId: 1, appointmentDate: 1, status: 1 });
 appointmentSchema.index({ patientId: 1, appointmentDate: -1 });
+appointmentSchema.index({ consultationStartTime: -1 }, { sparse: true });
 
 appointmentSchema.plugin(withRequestKey);
 

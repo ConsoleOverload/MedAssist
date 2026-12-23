@@ -38,6 +38,10 @@ const toNotes = (encounter) => ({
     plan: encounter.soapNotes?.plan ?? '',
   },
   diagnoses: encounter.diagnoses ?? [],
+  followUpPlan: {
+    recommendedDate: encounter.followUpPlan?.recommendedDate?.slice(0, 10) ?? '',
+    instructions: encounter.followUpPlan?.instructions ?? '',
+  },
 });
 
 const toNumbers = (vitals) =>

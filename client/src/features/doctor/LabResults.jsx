@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { labApi } from '../../api/index.js';
 import { LabReportPrintModal } from '../../components/print/LabReportPrintModal.jsx';
 import { PatientCell } from '../../components/shared/PatientIdentity.jsx';
@@ -30,7 +31,8 @@ const TABS = [
 export const LabResults = () => {
   const { user } = useAuth();
   const [status, setStatus] = useState(TABS[0].value);
-  const [showAll, setShowAll] = useState(false);
+  const [params] = useSearchParams();
+  const [showAll, setShowAll] = useState(params.has('all')); // escalation notices link to ?all=1
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState(null); // { type: 'review' | 'release' | 'print', order }
   const { run, isBusy } = useAction();

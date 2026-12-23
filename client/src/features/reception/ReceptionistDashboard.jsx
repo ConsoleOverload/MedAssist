@@ -6,6 +6,8 @@ import { APPOINTMENT_STATUS } from '../../constants/status.js';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
 import { doctorName, formatTime, fullName, plural } from '../../utils/format.js';
+import { describeWait } from '../../utils/wait.js';
+import { FollowUpList } from './FollowUpList.jsx';
 import { QuickCheckIn } from './QuickCheckIn.jsx';
 
 
@@ -85,7 +87,17 @@ export const ReceptionistDashboard = () => {
               { ...patientColumn, className: 'max-md:hidden' },
               doctorColumn,
               { header: 'Checked in', render: (v) => <span className="data">{formatTime(v.checkInTime)}</span> },
-              { header: 'Status', render: (v) => <StatusPill map={APPOINTMENT_STATUS} status={v.status} /> },
+              {
+                header: 'Status',
+                render: (v) => (
+                  <>
+                    <StatusPill map={APPOINTMENT_STATUS} status={v.status} />
+                    {describeWait(v.wait) && (
+                      <span className="mt-1 block text-xs text-on-surface-variant">{describeWait(v.wait)}</span>
+                    )}
+                  </>
+                ),
+              },
               {
                 align: 'right',
                 render: (v) =>
@@ -108,6 +120,8 @@ export const ReceptionistDashboard = () => {
             ]}
           />
         </Card>
+
+        <FollowUpList />
 
         <Card title="Expected today" subtitle="Booked patients who have not arrived yet" icon="event" flush>
           <DataTable

@@ -1,6 +1,7 @@
-import { dashboardApi } from '../../api/index.js';
+import { attentionApi, dashboardApi } from '../../api/index.js';
 import { Badge, Card, DataTable, PageHeader, StatCard } from '../../components/ui/index.js';
 import { useApi } from '../../hooks/useApi.js';
+import { useFeatures } from '../../hooks/useFeatures.js';
 import { doctorName, money } from '../../utils/format.js';
 
 export const AdminDashboard = () => {
@@ -8,6 +9,10 @@ export const AdminDashboard = () => {
     topics: ['queue'],
   });
   const kpis = data?.kpis ?? {};
+  const { missedCare } = useFeatures();
+  const attention = useApi(missedCare ? 'attention' : null, attentionApi.list, { topics: ['queue'] });
+  const overdue = attention.data?.counts;
+  const accuracy = data?.waitAccuracy;
   const isConnected = data?.system.database === 'connected';
 
   const stats = [
@@ -39,6 +44,30 @@ export const AdminDashboard = () => {
           <StatCard key={stat.label} loading={loading} {...stat} />
         ))}
       </div>
+      {(overdue || accuracy) && (
+        <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {overdue && (
+            <>
+              <StatCard
+                label="Critical results not signed"
+                value={overdue.criticalResults}
+                icon="warning"
+                tone={overdue.criticalResults > 0 ? 'danger' : 'default'}
+              />
+              <StatCard label="Earlier visits not signed" value={overdue.unsignedVisits} icon="draw" />
+              <StatCard label="Follow-ups not booked" value={overdue.followUps} icon="call" />
+            </>
+          )}
+          {accuracy && (
+            <StatCard
+              label="Wait estimates"
+              value={accuracy.typicalErrorMinutes === undefined ? '—' : `±${accuracy.typicalErrorMinutes} min`}
+              hint={accuracy.typicalErrorMinutes === undefined ? 'Still learning' : 'Typical error'}
+              icon="schedule"
+            />
+          )}
+        </div>
+      )}
       <Card title="Today by doctor" subtitle="Number of visits at each stage" icon="stethoscope" flush>
         <DataTable
           rows={data?.workload}

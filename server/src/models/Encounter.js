@@ -119,5 +119,7 @@ const encounterSchema = new mongoose.Schema(
 
 encounterSchema.index({ patientId: 1, encounterDate: -1 });
 encounterSchema.index({ doctorId: 1, encounterDate: -1 });
+encounterSchema.index({ status: 1, encounterDate: 1 });
+encounterSchema.index({ 'followUpPlan.recommendedDate': 1 }, { sparse: true });
 
 export const Encounter = mongoose.model('Encounter', encounterSchema);

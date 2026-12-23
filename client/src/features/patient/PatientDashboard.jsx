@@ -5,6 +5,7 @@ import { APPOINTMENT_STATUS } from '../../constants/status.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { doctorName, formatDay } from '../../utils/format.js';
+import { MyWaitCard } from './MyWaitCard.jsx';
 
 const LINKS = [
   { key: 'upcomingCount', to: '/patient/appointments', label: 'Upcoming visits', icon: 'calendar_today' },
@@ -36,6 +37,7 @@ export const PatientDashboard = () => {
           </Link>
         }
       />
+      <MyWaitCard />
       <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {LINKS.map(({ key, to, label, icon }) => (
           <Link key={key} to={to} className="rounded-xl transition-shadow hover:shadow-raised">

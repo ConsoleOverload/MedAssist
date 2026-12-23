@@ -1,3 +1,4 @@
+import { FEATURES } from '../config/features.js';
 import {
   APPOINTMENT_STATUS,
   APPOINTMENT_STATUS_BY_ROLE,
@@ -17,9 +18,11 @@ import {
   findWalkInTime,
   validateSlotAvailability,
 } from '../services/schedulingService.js';
+import { getMyWait, rememberEstimate } from '../services/waitTimeService.js';
 import { nextAppointmentNumber, nextQueueToken } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { clinicDay, dateOnlyRange, toDateOnly } from '../utils/clinicTime.js';
+import { logger } from '../utils/logger.js';
 import { paginate } from '../utils/query.js';
 import { sendSuccess } from '../utils/response.js';
 
@@ -27,6 +30,19 @@ const { ARRIVED, BOOKED, CANCELLED, COMPLETED, IN_CONSULTATION } = APPOINTMENT_S
 const MAX_WALK_IN_ATTEMPTS = 5;
 
 const isSlotCollision = (error) => error.code === 11000 && 'startTime' in (error.keyPattern || {});
+
+/** An estimate is a courtesy: failing to make one must never get in the way of checking in. */
+const noteEstimate = async (appointment) => {
+  if (!FEATURES.waitTimes) return;
+  await rememberEstimate(appointment).catch((error) =>
+    logger.error('Could not estimate a wait', { name: error.name, code: error.code })
+  );
+};
+
+export const getMyWaitTime = async (req, res) => {
+  const { patientId } = req.user;
+  return sendSuccess(res, FEATURES.waitTimes && patientId ? await getMyWait(patientId) : null);
+};
 
 export const listAppointments = async (req, res) => {
   const { doctorId, patientId, date, status, page, limit } = req.query;
@@ -135,6 +151,7 @@ export const bookAppointment = async (req, res) => {
     book
   );
   if (isRepeat) return sendSuccess(res, appointment, 'Appointment booked successfully');
+  if (isWalkIn) await noteEstimate(appointment);
   publishLive('queue');
 
   const when = `${day} at ${appointment.startTime}`;
@@ -220,6 +237,7 @@ export const updateAppointmentStatus = async (req, res) => {
     throw new AppError('Someone else has just updated this appointment. Please refresh.', 409);
   }
 
+  if (status === ARRIVED) await noteEstimate(updated);
   publishLive('queue');
 
   if (isPatient) {

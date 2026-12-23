@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { AUDIT_OUTCOMES } from '../constants/index.js';
+import { appendOnly } from './appendOnly.js';
 
 const auditLogSchema = new mongoose.Schema(
   {
@@ -23,29 +24,6 @@ auditLogSchema.index({ outcome: 1, createdAt: -1 });
 auditLogSchema.index({ actorId: 1, createdAt: -1 });
 auditLogSchema.index({ resourceType: 1, resourceId: 1, createdAt: -1 });
 
-// Append-only: entries can be created and read, never changed or removed.
-const refuse = () => {
-  throw new Error('Audit log entries are append-only and cannot be changed or deleted.');
-};
-
-auditLogSchema.pre(
-  [
-    'updateOne',
-    'updateMany',
-    'replaceOne',
-    'findOneAndUpdate',
-    'findOneAndReplace',
-    'findOneAndDelete',
-    'deleteOne',
-    'deleteMany',
-  ],
-  { query: true, document: true },
-  refuse
-);
-auditLogSchema.pre('save', function guardExisting() {
-  if (!this.isNew) refuse();
-});
-auditLogSchema.statics.bulkWrite = async () => refuse();
-auditLogSchema.statics.bulkSave = async () => refuse();
+auditLogSchema.plugin(appendOnly);
 
 export const AuditLog = mongoose.model('AuditLog', auditLogSchema);

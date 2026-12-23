@@ -1,6 +1,7 @@
 import express from 'express';
 import mongoose from 'mongoose';
 import appointmentRoutes from './appointmentRoutes.js';
+import attentionRoutes from './attentionRoutes.js';
 import auditRoutes from './auditRoutes.js';
 import authRoutes from './authRoutes.js';
 import billingRoutes from './billingRoutes.js';
@@ -40,6 +41,7 @@ apiRouter.use('/prescriptions', prescriptionRoutes);
 apiRouter.use('/lab', labRoutes);
 apiRouter.use('/billing', billingRoutes);
 apiRouter.use('/notifications', notificationRoutes);
+apiRouter.use('/attention', attentionRoutes);
 apiRouter.use('/audit', auditRoutes);
 apiRouter.use('/dashboard', dashboardRoutes);
 apiRouter.use('/events', eventRoutes);

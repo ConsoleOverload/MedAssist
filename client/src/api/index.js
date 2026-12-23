@@ -29,8 +29,15 @@ export const doctorApi = {
 
 export const appointmentApi = {
   list: (params) => api.list('/appointments', params),
+  /** The signed-in patient's place in the queue, or null when they are not waiting. */
+  getMyWait: () => api.get('/appointments/my-wait'),
   book: (data) => api.post('/appointments/book', data),
   updateStatus: (id, status, extra) => api.patch(`/appointments/${id}/status`, { status, ...extra }),
+};
+
+export const attentionApi = {
+  list: () => api.get('/attention'),
+  settleFollowUp: (encounterId, reason) => api.post(`/attention/follow-ups/${encounterId}/settle`, { reason }),
 };
 
 export const encounterApi = {

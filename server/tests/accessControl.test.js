@@ -50,6 +50,7 @@ describe('Who can see and do what', () => {
       ['PUT', `/doctors/${ID}/availability`, 'schedules.manage'],
       ['GET', '/appointments', 'visits.view'],
       ['GET', '/appointments/queue', 'visits.queue'],
+      ['GET', '/appointments/my-wait', 'visits.myWait'],
       ['POST', '/appointments/book', 'visits.book'],
       ['PATCH', `/appointments/${ID}/status`, 'visits.changeStatus'],
       ['GET', `/encounters/appointment/${ID}`, 'visits.write'],
@@ -80,6 +81,9 @@ describe('Who can see and do what', () => {
       ['POST', '/users/staff', 'staff.manage'],
       ['PATCH', `/users/${ID}/toggle-status`, 'staff.manage'],
       ['GET', '/audit', 'audit.view'],
+      ['GET', '/attention', 'attention.view'],
+      ['POST', `/attention/follow-ups/${ID}/settle`, 'followUps.settle'],
+      ['POST', '/prescriptions/check', 'prescriptions.issue'],
     ];
     const accounts = { admin: 'admin', doctor: 'doctor', receptionist: 'receptionist', labTech: 'lab_technician', patient: 'patient' };
 

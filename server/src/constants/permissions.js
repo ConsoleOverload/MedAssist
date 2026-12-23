@@ -32,6 +32,7 @@ export const PERMISSIONS = Object.freeze({
     own: [PATIENT],
   },
   'visits.queue': { group: 'Front desk', label: 'See the waiting room', roles: [RECEPTIONIST, DOCTOR] },
+  'visits.myWait': { group: 'Front desk', label: 'See their own waiting time', roles: [], own: [PATIENT] },
   'visits.changeStatus': {
     group: 'Front desk',
     label: 'Move visits along, or cancel them',
@@ -44,6 +45,12 @@ export const PERMISSIONS = Object.freeze({
     roles: [RECEPTIONIST],
   },
   'billing.view': { group: 'Front desk', label: 'See invoices', roles: [RECEPTIONIST], own: [PATIENT] },
+
+  'followUps.settle': {
+    group: 'Front desk',
+    label: 'Close follow-ups a patient does not need',
+    roles: [RECEPTIONIST],
+  },
 
   // Clinical care
   'history.view': { group: 'Clinical care', label: 'See medical history', roles: [DOCTOR], own: [PATIENT] },
@@ -91,6 +98,11 @@ export const PERMISSIONS = Object.freeze({
   'audit.view': { group: 'Administration', label: 'Read the audit trail', roles: [ADMIN] },
 
   // Shared reference data
+  'attention.view': {
+    group: 'Everyone',
+    label: 'See what is overdue (administrators see numbers only)',
+    roles: [DOCTOR, RECEPTIONIST, ADMIN],
+  },
   'doctors.view': {
     group: 'Everyone',
     label: 'See doctors and their free times',

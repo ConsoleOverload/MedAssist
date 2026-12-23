@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   bookAppointment,
+  getMyWaitTime,
   getWaitingQueue,
   listAppointments,
   updateAppointmentStatus,
@@ -27,6 +28,7 @@ router.get(
   validate({ query: appointmentListQuery }),
   asyncHandler(listAppointments)
 );
+router.get('/my-wait', can('visits.myWait'), asyncHandler(getMyWaitTime));
 router.get(
   '/queue',
   can('visits.queue'),

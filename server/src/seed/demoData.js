@@ -13,6 +13,7 @@ import { Invoice } from '../models/Invoice.js';
 import { Notification } from '../models/Notification.js';
 import { AuditLog } from '../models/AuditLog.js';
 import { Counter } from '../models/Counter.js';
+import { Reminder } from '../models/Reminder.js';
 import { RefreshSession } from '../models/RefreshSession.js';
 import { clinicDay, toDateOnly } from '../utils/clinicTime.js';
 
@@ -33,6 +34,7 @@ export const loadDemoData = async () => {
     Notification.deleteMany({}),
     Counter.deleteMany({}),
     RefreshSession.deleteMany({}),
+    Reminder.deleteMany({}),
     // The model refuses deletes, so resetting demo data has to go around it.
     AuditLog.collection.deleteMany({}),
   ]);
@@ -517,9 +519,8 @@ export const loadDemoData = async () => {
       { code: 'E11.9', description: 'Type 2 diabetes mellitus without complications', type: 'secondary', status: 'active' },
     ],
     followUpPlan: {
-      recommendedDate: new Date(Date.now() + 75 * 24 * 60 * 60 * 1000),
-      instructions: 'Return in 3 months for repeat blood pressure check and review of HbA1c trend.',
-      intervalWeeks: 12,
+      recommendedDate: new Date(today.getTime() + 3 * 24 * 60 * 60 * 1000),
+      instructions: 'Return for a repeat blood pressure check and review of the HbA1c trend.',
     },
     aiSummary: {
       generatedText:
@@ -530,6 +531,36 @@ export const loadDemoData = async () => {
     },
     finalizedAt: pastDate,
     finalizedBy: doctor1User._id,
+  });
+
+  // A child who is due for a follow-up that nobody has booked, for reception's call list
+  const aptFollowUp = await Appointment.create({
+    appointmentNumber: 'APT-20260930-009',
+    patientId: patient4._id,
+    doctorId: doctor3._id,
+    departmentId: departments[2]._id,
+    appointmentDate: pastDate,
+    startTime: '10:00',
+    endTime: '10:30',
+    status: 'completed',
+    reason: 'Ear infection',
+    bookedBy: receptionistUser._id,
+  });
+  await Encounter.create({
+    encounterNumber: 'ENC-20260930-002',
+    appointmentId: aptFollowUp._id,
+    patientId: patient4._id,
+    doctorId: doctor3._id,
+    status: 'finalized',
+    encounterDate: pastDate,
+    chiefComplaint: 'Ear pain for two days',
+    diagnoses: [{ code: 'H66.90', description: 'Otitis media' }],
+    followUpPlan: {
+      recommendedDate: new Date(today.getTime() + 2 * 24 * 60 * 60 * 1000),
+      instructions: 'Check that the ear has healed.',
+    },
+    finalizedAt: pastDate,
+    finalizedBy: doctor3User._id,
   });
 
   // 8. Prescription for Patient 1

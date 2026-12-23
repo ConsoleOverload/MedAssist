@@ -75,7 +75,10 @@ export const saveEncounterDraft = async (req, res) => {
   }
 
   const changes = withoutUndefined(notes);
-  if (changes.vitals) changes.vitals = withoutUndefined(changes.vitals);
+  // Nested groups are replaced as a whole, so a field the doctor emptied is really removed.
+  for (const group of ['vitals', 'followUpPlan']) {
+    if (changes[group]) changes[group] = withoutUndefined(changes[group]);
+  }
   if (isAmendment) {
     Object.assign(changes, { status: ENCOUNTER_STATUS.AMENDED, amendmentReason });
   }

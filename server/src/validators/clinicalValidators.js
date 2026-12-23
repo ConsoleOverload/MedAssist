@@ -64,6 +64,8 @@ export const encounterDraftBody = z.object({
   isAutosave: z.boolean().optional(),
 });
 
+export const settleFollowUpBody = z.object({ reason: optionalText('Reason', 300) });
+
 export const finalizeBody = z.object({ revision: z.number().int().min(0).optional() });
 
 export const approveSummaryBody = z.object({ approvedText: optionalText('Summary', 20000) });

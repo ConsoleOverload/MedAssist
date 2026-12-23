@@ -1,5 +1,6 @@
 import { Card, Input, Textarea } from '../../../components/ui/index.js';
 import { DiagnosisPicker } from './DiagnosisPicker.jsx';
+import { FollowUpFields } from './FollowUpFields.jsx';
 
 const Step = ({ letter, title, children }) => (
   <section className="grid gap-3 border-t border-surface-container pt-5 first:border-0 first:pt-0 sm:grid-cols-[2.5rem_1fr]">
@@ -49,7 +50,12 @@ export const SoapNotes = ({ notes, onChange, disabled }) => {
           />
         </Step>
         <Step letter="P" title="Plan">
-          <Textarea label="Treatment and follow-up" {...field('plan')} />
+          <Textarea label="Treatment" {...field('plan')} />
+          <FollowUpFields
+            value={notes.followUpPlan}
+            disabled={disabled}
+            onChange={(followUpPlan) => onChange({ followUpPlan })}
+          />
         </Step>
       </div>
     </Card>

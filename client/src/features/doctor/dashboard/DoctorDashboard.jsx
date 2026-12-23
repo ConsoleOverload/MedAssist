@@ -6,6 +6,7 @@ import { useOpenVisit } from '../useOpenVisit.js';
 import { ActiveVisitCard } from './ActiveVisitCard.jsx';
 import { CareSummaryRail } from './CareSummaryRail.jsx';
 import { CaseloadBar } from './CaseloadBar.jsx';
+import { NeedsAttention } from './NeedsAttention.jsx';
 import { PendingApprovals } from './PendingApprovals.jsx';
 import { TodayTable } from './TodayTable.jsx';
 
@@ -90,6 +91,7 @@ export const DoctorDashboard = () => {
               <TodayTable visits={visits} onOpen={openVisit} busy={busy} />
             </div>
             <div className="space-y-5">
+              <NeedsAttention />
               <PendingApprovals
                 orders={pendingApprovals}
                 total={kpis.pendingLabVerifications}

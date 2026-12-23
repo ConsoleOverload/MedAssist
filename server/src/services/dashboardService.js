@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { ENV } from '../config/env.js';
+import { FEATURES } from '../config/features.js';
 import { APPOINTMENT_STATUS, INVOICE_STATUS, LAB_STATUS } from '../constants/index.js';
 import { PATIENT_CLINICAL, withDoctor, withPatient } from '../constants/projections.js';
 import { Appointment } from '../models/Appointment.js';
@@ -13,6 +14,7 @@ import { Prescription } from '../models/Prescription.js';
 import { cached } from '../utils/cached.js';
 import { clinicTodayInstants, dateOnlyRange } from '../utils/clinicTime.js';
 import { releasedToPatient } from './labService.js';
+import { getWaitAccuracy, withWaits } from './waitTimeService.js';
 
 const MAX_PENDING_LOADED = 100;
 const MAX_PENDING_SHOWN = 10;
@@ -90,6 +92,7 @@ export const getAdminDashboard = async () => {
       totalRevenue,
     },
     workload,
+    waitAccuracy: FEATURES.waitTimes ? await getWaitAccuracy() : null,
     system: {
       database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
       aiProvider: ENV.GEMINI_API_KEY ? 'Gemini' : 'Built-in',
@@ -169,7 +172,7 @@ export const getReceptionDashboard = async () => {
       pendingInvoices,
       totalRegisteredPatients,
     },
-    waitingQueue,
+    waitingQueue: FEATURES.waitTimes ? await withWaits(waitingQueue) : waitingQueue,
     expectedToday,
   };
 };
