@@ -10,6 +10,7 @@ import { Doctor } from '../models/Doctor.js';
 import { Patient } from '../models/Patient.js';
 import { recordAudit } from '../services/auditService.js';
 import { createOnce } from '../services/createOnce.js';
+import { publishLive } from '../services/liveService.js';
 import { notify } from '../services/notificationService.js';
 import {
   findNextFreeSlot,
@@ -134,6 +135,7 @@ export const bookAppointment = async (req, res) => {
     book
   );
   if (isRepeat) return sendSuccess(res, appointment, 'Appointment booked successfully');
+  publishLive('queue');
 
   const when = `${day} at ${appointment.startTime}`;
   await Promise.all([
@@ -217,6 +219,8 @@ export const updateAppointmentStatus = async (req, res) => {
   if (!updated) {
     throw new AppError('Someone else has just updated this appointment. Please refresh.', 409);
   }
+
+  publishLive('queue');
 
   if (isPatient) {
     await notify({

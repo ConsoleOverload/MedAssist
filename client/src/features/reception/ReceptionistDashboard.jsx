@@ -8,7 +8,6 @@ import { useApi } from '../../hooks/useApi.js';
 import { doctorName, formatTime, fullName, plural } from '../../utils/format.js';
 import { QuickCheckIn } from './QuickCheckIn.jsx';
 
-const POLL_MS = 15000;
 
 const Token = ({ number }) => (
   <span className="data inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-primary px-2 text-base font-bold text-on-primary">
@@ -18,7 +17,7 @@ const Token = ({ number }) => (
 
 export const ReceptionistDashboard = () => {
   const { data, loading, error, reload } = useApi('reception-desk', () => dashboardApi.getStats(), {
-    pollMs: POLL_MS,
+    topics: ['queue', 'billing'],
   });
   const { run, busy, isBusy } = useAction();
   const [confirming, setConfirming] = useState(null); // { visit, status }

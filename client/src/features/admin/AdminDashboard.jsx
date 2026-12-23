@@ -4,7 +4,9 @@ import { useApi } from '../../hooks/useApi.js';
 import { doctorName, money } from '../../utils/format.js';
 
 export const AdminDashboard = () => {
-  const { data, loading, error, reload } = useApi('admin-dashboard', () => dashboardApi.getStats(), { pollMs: 60000 });
+  const { data, loading, error, reload } = useApi('admin-dashboard', () => dashboardApi.getStats(), {
+    topics: ['queue'],
+  });
   const kpis = data?.kpis ?? {};
   const isConnected = data?.system.database === 'connected';
 

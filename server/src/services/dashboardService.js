@@ -10,6 +10,7 @@ import { Invoice } from '../models/Invoice.js';
 import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
 import { Patient } from '../models/Patient.js';
 import { Prescription } from '../models/Prescription.js';
+import { cached } from '../utils/cached.js';
 import { clinicTodayInstants, dateOnlyRange } from '../utils/clinicTime.js';
 import { releasedToPatient } from './labService.js';
 
@@ -17,6 +18,9 @@ const MAX_PENDING_LOADED = 100;
 const MAX_PENDING_SHOWN = 10;
 
 const { ARRIVED, BOOKED, COMPLETED, IN_CONSULTATION } = APPOINTMENT_STATUS;
+
+// Counting every patient is the slowest part of a dashboard, and the total barely moves.
+const countPatients = cached(() => Patient.countDocuments({ isActive: true }), 60 * 1000);
 
 const countByStatus = async (model, match) => {
   const rows = await model.aggregate([{ $match: match }, { $group: { _id: '$status', count: { $sum: 1 } } }]);
@@ -65,7 +69,7 @@ const getWorkloadByDoctor = async () => {
 export const getAdminDashboard = async () => {
   const [totalPatients, today, activeDoctors, departments, totalRevenue, workload] =
     await Promise.all([
-      Patient.countDocuments({ isActive: true }),
+      countPatients(),
       countByStatus(Appointment, { appointmentDate: dateOnlyRange() }),
       Doctor.countDocuments({ isActive: true }),
       Department.countDocuments({ isActive: true }),
@@ -154,7 +158,7 @@ export const getReceptionDashboard = async () => {
       .limit(200)
       .lean(),
     Invoice.countDocuments({ status: { $in: [INVOICE_STATUS.PENDING, INVOICE_STATUS.PARTIALLY_PAID] } }),
-    Patient.countDocuments({ isActive: true }),
+    countPatients(),
   ]);
 
   return {

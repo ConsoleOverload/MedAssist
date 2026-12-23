@@ -15,7 +15,9 @@ const LINKS = [
 
 export const PatientDashboard = () => {
   const { user } = useAuth();
-  const dashboard = useApi('patient-dashboard', () => dashboardApi.getStats());
+  const dashboard = useApi('patient-dashboard', () => dashboardApi.getStats(), {
+    topics: ['notifications'],
+  });
 
   return (
     <>

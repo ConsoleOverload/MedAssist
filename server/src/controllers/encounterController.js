@@ -4,6 +4,7 @@ import { Appointment } from '../models/Appointment.js';
 import { Encounter } from '../models/Encounter.js';
 import { generateEncounterSummary } from '../services/aiService.js';
 import { recordAudit } from '../services/auditService.js';
+import { publishLive } from '../services/liveService.js';
 import { nextEncounterNumber } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/response.js';
@@ -124,6 +125,7 @@ export const finalizeEncounter = async (req, res) => {
     { _id: encounter.appointmentId, status: { $ne: APPOINTMENT_STATUS.COMPLETED } },
     { status: APPOINTMENT_STATUS.COMPLETED, completedTime: new Date() }
   );
+  publishLive('queue');
   await auditEncounter(req, 'ENCOUNTER_FINALIZED_AND_SIGNED', encounter);
   return sendSuccess(res, encounter, 'Visit signed and completed');
 };

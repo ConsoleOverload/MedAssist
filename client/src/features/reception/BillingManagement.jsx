@@ -21,7 +21,7 @@ export const BillingManagement = () => {
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState(null); // { type: 'create' | 'pay' | 'print', invoice }
   const { data, loading, error, reload } = useApi(['invoices', status, page], () =>
-    billingApi.list({ status, page, limit: 20 })
+    billingApi.list({ status, page, limit: 20 }), { topics: ['billing'] }
   );
 
   return (

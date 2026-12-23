@@ -3,6 +3,7 @@ import { PERMISSIONS } from '../constants/permissions.js';
 import { Doctor } from '../models/Doctor.js';
 import { User } from '../models/User.js';
 import { recordAudit } from '../services/auditService.js';
+import { closeUserConnections } from '../services/liveService.js';
 import { endAllSessions } from '../services/sessionService.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { containsRegex, paginate } from '../utils/query.js';
@@ -98,7 +99,10 @@ export const toggleUserStatus = async (req, res) => {
     await user.save();
     throw new AppError(LAST_ADMIN_MESSAGE, 400);
   }
-  if (!user.isActive) await endAllSessions(user._id);
+  if (!user.isActive) {
+    await endAllSessions(user._id);
+    closeUserConnections(user._id);
+  }
 
   await recordAudit(req, {
     action: user.isActive ? 'USER_ACTIVATED' : 'USER_DEACTIVATED',

@@ -37,12 +37,13 @@ const FALLBACK_MESSAGES = {
   429: 'Too many requests. Please wait a moment and try again.',
 };
 
-const send = async (path, { method = 'GET', body } = {}) => {
+const send = async (path, { method = 'GET', body, signal } = {}) => {
   const token = tokenStore.get();
   try {
     return await fetch(`${BASE_URL}${path}`, {
       method,
       credentials: 'include',
+      signal,
       headers: {
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -90,6 +91,14 @@ const request = async (path, options) => {
     throw new ApiError(message, response.status, result.details);
   }
   return result;
+};
+
+/** Opens the live update connection, renewing the session first if it has expired. */
+export const openEventStream = async (signal) => {
+  let response = await send('/events', { signal });
+  if (response.status === 401 && (await renewSession())) response = await send('/events', { signal });
+  if (!response.ok) throw new ApiError('Live updates are not available.', response.status);
+  return response;
 };
 
 const toQuery = (params = {}) => {

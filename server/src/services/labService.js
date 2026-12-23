@@ -1,6 +1,7 @@
 import { LAB_STATUS } from '../constants/index.js';
 import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
 import { AppError, notFound } from '../utils/AppError.js';
+import { publishLive } from './liveService.js';
 
 /**
  * The privacy firewall. Every query that returns lab orders to a patient must use this filter,
@@ -23,7 +24,10 @@ export const advanceLabOrder = async (id, { from, to, changes, where = {} }) => 
     { $set: { ...changes, status: to } },
     { returnDocument: 'after', runValidators: true }
   );
-  if (order) return order;
+  if (order) {
+    publishLive('lab');
+    return order;
+  }
 
   const current = await LaboratoryOrder.findById(id).select('status').lean();
   if (!current) throw notFound('Lab order');

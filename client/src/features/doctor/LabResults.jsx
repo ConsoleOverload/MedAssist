@@ -39,7 +39,7 @@ export const LabResults = () => {
   const { data, loading, error, reload } = useApi(
     ['lab-results', status, doctorId, page],
     () => labApi.list({ status, doctorId, page, limit: 20 }),
-    { pollMs: 30000 }
+    { topics: ['lab'] }
   );
   const tab = TABS.find(({ value }) => value === status);
   const finish = () => {

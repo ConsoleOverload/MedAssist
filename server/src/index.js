@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { closeDB, connectDB } from './config/db.js';
 import { ENV } from './config/env.js';
+import { closeAllConnections } from './services/liveService.js';
 import { backfillSearchKeys } from './services/patientSearchService.js';
 import { logger } from './utils/logger.js';
 
@@ -14,6 +15,7 @@ const start = async () => {
 
   const shutdown = (signal) => {
     logger.info(`Received ${signal}, shutting down`);
+    closeAllConnections();
     server.close(async () => {
       await closeDB();
       process.exit(0);

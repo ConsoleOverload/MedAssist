@@ -9,7 +9,7 @@ import { formatDate, money } from '../../utils/format.js';
 export const PatientInvoices = () => {
   const [page, setPage] = useState(1);
   const [printing, setPrinting] = useState(null);
-  const { data, loading, error, reload } = useApi(['my-invoices', page], () => billingApi.list({ page, limit: 20 }));
+  const { data, loading, error, reload } = useApi(['my-invoices', page], () => billingApi.list({ page, limit: 20 }), { topics: ['notifications'] });
 
   return (
     <>

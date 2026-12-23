@@ -10,7 +10,6 @@ import { doctorName, formatDateTime } from '../../utils/format.js';
 import { CollectSampleModal } from './CollectSampleModal.jsx';
 import { ResultEntryModal } from './ResultEntryModal.jsx';
 
-const POLL_MS = 30000;
 const STAGE_COUNT_KEYS = {
   ordered: 'ordered',
   sample_collected: 'sampleCollected',
@@ -45,9 +44,9 @@ export const LabWorkQueue = () => {
   const { run, busy } = useAction();
 
   const orders = useApi(['lab', stage, page], () => labApi.list({ status: stage, page, limit: 20 }), {
-    pollMs: POLL_MS,
+    topics: ['lab'],
   });
-  const stats = useApi('lab-stats', () => dashboardApi.getStats(), { pollMs: POLL_MS });
+  const stats = useApi('lab-stats', () => dashboardApi.getStats(), { topics: ['lab'] });
 
   const refresh = () => {
     orders.reload();

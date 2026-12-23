@@ -8,6 +8,7 @@ import dashboardRoutes from './dashboardRoutes.js';
 import departmentRoutes from './departmentRoutes.js';
 import doctorRoutes from './doctorRoutes.js';
 import encounterRoutes from './encounterRoutes.js';
+import eventRoutes from './eventRoutes.js';
 import labRoutes from './labRoutes.js';
 import notificationRoutes from './notificationRoutes.js';
 import patientRoutes from './patientRoutes.js';
@@ -41,5 +42,6 @@ apiRouter.use('/billing', billingRoutes);
 apiRouter.use('/notifications', notificationRoutes);
 apiRouter.use('/audit', auditRoutes);
 apiRouter.use('/dashboard', dashboardRoutes);
+apiRouter.use('/events', eventRoutes);
 
 export default apiRouter;

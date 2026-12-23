@@ -10,7 +10,7 @@ export const PatientLabReports = () => {
   const [page, setPage] = useState(1);
   const [printing, setPrinting] = useState(null);
   // The API returns only verified and released reports to patients; nothing is filtered here.
-  const reports = useApi(['my-lab-reports', page], () => labApi.list({ page, limit: 10 }));
+  const reports = useApi(['my-lab-reports', page], () => labApi.list({ page, limit: 10 }), { topics: ['notifications'] });
 
   return (
     <>

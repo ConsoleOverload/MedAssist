@@ -1,4 +1,5 @@
 import { Notification } from '../models/Notification.js';
+import { publishToUser } from '../services/liveService.js';
 import { notFound } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/response.js';
 
@@ -18,10 +19,12 @@ export const markAsRead = async (req, res) => {
 
   if (id === 'all') {
     await Notification.updateMany({ userId, isRead: false }, changes);
+    publishToUser(userId, 'notifications');
     return sendSuccess(res, null, 'All notifications marked as read');
   }
 
   const notification = await Notification.findOneAndUpdate({ _id: id, userId }, changes, { returnDocument: 'after' });
   if (!notification) throw notFound('Notification');
+  publishToUser(userId, 'notifications');
   return sendSuccess(res, notification, 'Notification marked as read');
 };

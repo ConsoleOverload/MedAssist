@@ -1,15 +1,16 @@
 import { createContext, useCallback, useContext, useMemo } from 'react';
 import { notificationApi } from '../api/index.js';
 import { useApi } from '../hooks/useApi.js';
+import { useLiveUpdates } from '../hooks/useLiveUpdates.js';
 import { useAuth } from './AuthContext.jsx';
 
 const NotificationContext = createContext(null);
-const POLL_MS = 30000;
 
 export const NotificationProvider = ({ children }) => {
   const { user } = useAuth();
+  useLiveUpdates(user?._id);
   const { data, reload } = useApi(user ? ['notifications', user._id] : null, notificationApi.getMine, {
-    pollMs: POLL_MS,
+    topics: ['notifications'],
   });
 
   const markRead = useCallback(

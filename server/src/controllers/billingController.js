@@ -4,6 +4,7 @@ import { Invoice } from '../models/Invoice.js';
 import { Patient } from '../models/Patient.js';
 import { recordAudit } from '../services/auditService.js';
 import { createOnce, requestKey } from '../services/createOnce.js';
+import { publishLive } from '../services/liveService.js';
 import { notify } from '../services/notificationService.js';
 import { nextInvoiceNumber, nextReceiptNumber } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
@@ -84,6 +85,7 @@ export const createInvoice = async (req, res) => {
       })
   );
   if (isRepeat) return sendSuccess(res, invoice, 'Invoice created');
+  publishLive('billing');
 
   await notify({
     userId: patient.userId,
@@ -158,6 +160,7 @@ export const recordPayment = async (req, res) => {
     throw new AppError('Another payment was just recorded on this invoice. Please refresh and check.', 409);
   }
 
+  publishLive('billing');
   await recordAudit(req, {
     action: 'PAYMENT_RECORD',
     resourceType: 'Invoice',

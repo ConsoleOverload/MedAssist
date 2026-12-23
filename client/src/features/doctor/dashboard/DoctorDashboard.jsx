@@ -9,7 +9,6 @@ import { CaseloadBar } from './CaseloadBar.jsx';
 import { PendingApprovals } from './PendingApprovals.jsx';
 import { TodayTable } from './TodayTable.jsx';
 
-const POLL_MS = 15000;
 
 /** Whoever is in the room; otherwise the longest-waiting patient; otherwise the next booking. */
 const findActiveVisit = (visits) => {
@@ -29,7 +28,9 @@ const greeting = () => {
 
 export const DoctorDashboard = () => {
   const { user } = useAuth();
-  const dashboard = useApi('doctor-dashboard', () => dashboardApi.getStats(), { pollMs: POLL_MS });
+  const dashboard = useApi('doctor-dashboard', () => dashboardApi.getStats(), {
+    topics: ['queue', 'lab'],
+  });
   const { openVisit, busy } = useOpenVisit();
 
   const visits = dashboard.data?.todayAppointments ?? [];

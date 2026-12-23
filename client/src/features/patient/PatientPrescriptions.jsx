@@ -25,7 +25,7 @@ export const PatientPrescriptions = () => {
   const [page, setPage] = useState(1);
   const [printing, setPrinting] = useState(null);
   const { run, busy, isBusy } = useAction();
-  const prescriptions = useApi(['my-prescriptions', page], () => prescriptionApi.list({ page, limit: 10 }));
+  const prescriptions = useApi(['my-prescriptions', page], () => prescriptionApi.list({ page, limit: 10 }), { topics: ['notifications'] });
 
   const explain = (prescription) =>
     run(

@@ -35,7 +35,7 @@ export const PatientAppointments = () => {
   const [page, setPage] = useState(1);
   const [cancelling, setCancelling] = useState(null);
   const { data, loading, error, reload } = useApi(['my-appointments', page], () =>
-    appointmentApi.list({ page, limit: 20 })
+    appointmentApi.list({ page, limit: 20 }), { topics: ['notifications'] }
   );
   const isBooking = params.has('book');
   const bookButton = <Button icon="add" onClick={() => setParams({ book: 1 })}>Book a visit</Button>;

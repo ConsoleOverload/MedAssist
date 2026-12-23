@@ -6,6 +6,7 @@ import { Patient } from '../models/Patient.js';
 import { recordAudit } from '../services/auditService.js';
 import { createOnce } from '../services/createOnce.js';
 import { advanceLabOrder, releasedToPatient } from '../services/labService.js';
+import { publishLive } from '../services/liveService.js';
 import { notify } from '../services/notificationService.js';
 import { nextAccessionNumber, nextLabOrderNumber } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
@@ -73,6 +74,7 @@ export const createLabOrder = async (req, res) => {
       })
   );
   if (isRepeat) return sendSuccess(res, order, 'Lab test ordered');
+  publishLive('lab');
 
   await auditOrder(req, 'LAB_ORDER_CREATE', order, {
     orderNumber: order.orderNumber,
