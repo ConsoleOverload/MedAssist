@@ -1,23 +1,43 @@
 import express from 'express';
+import { ROLES } from '../constants/index.js';
 import {
-  getEncounterByAppointment,
-  saveEncounterDraft,
-  finalizeEncounter,
-  requestAISummary,
   approveAISummary,
+  finalizeEncounter,
+  getEncounterByAppointment,
+  requestAISummary,
+  saveEncounterDraft,
 } from '../controllers/encounterController.js';
+import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticate } from '../middleware/auth.js';
 import { authorize } from '../middleware/rbac.js';
+import { validate } from '../middleware/validate.js';
+import {
+  appointmentParams,
+  approveSummaryBody,
+  encounterDraftBody,
+} from '../validators/clinicalValidators.js';
+import { idParams } from '../validators/common.js';
 
 const router = express.Router();
 
-router.use(authenticate);
+router.use(authenticate, authorize(ROLES.ADMIN, ROLES.DOCTOR));
 
-// Restricted to Doctors and Admins
-router.get('/appointment/:appointmentId', authorize('admin', 'doctor'), getEncounterByAppointment);
-router.put('/:id/draft', authorize('admin', 'doctor'), saveEncounterDraft);
-router.post('/:id/finalize', authorize('admin', 'doctor'), finalizeEncounter);
-router.post('/:id/ai-summary', authorize('admin', 'doctor'), requestAISummary);
-router.post('/:id/ai-summary/approve', authorize('admin', 'doctor'), approveAISummary);
+router.get(
+  '/appointment/:appointmentId',
+  validate({ params: appointmentParams }),
+  asyncHandler(getEncounterByAppointment)
+);
+router.put(
+  '/:id/draft',
+  validate({ params: idParams, body: encounterDraftBody }),
+  asyncHandler(saveEncounterDraft)
+);
+router.post('/:id/finalize', validate({ params: idParams }), asyncHandler(finalizeEncounter));
+router.post('/:id/ai-summary', validate({ params: idParams }), asyncHandler(requestAISummary));
+router.post(
+  '/:id/ai-summary/approve',
+  validate({ params: idParams, body: approveSummaryBody }),
+  asyncHandler(approveAISummary)
+);
 
 export default router;

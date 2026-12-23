@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { NOTIFICATION_TYPES } from '../constants/index.js';
 
 const notificationSchema = new mongoose.Schema(
   {
@@ -6,7 +7,6 @@ const notificationSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: true,
-      index: true,
     },
     title: {
       type: String,
@@ -18,9 +18,8 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ['appointment', 'lab', 'billing', 'clinical', 'system'],
+      enum: NOTIFICATION_TYPES,
       default: 'system',
-      index: true,
     },
     link: {
       type: String,
@@ -29,7 +28,6 @@ const notificationSchema = new mongoose.Schema(
     isRead: {
       type: Boolean,
       default: false,
-      index: true,
     },
     readAt: {
       type: Date,
@@ -43,5 +41,8 @@ const notificationSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+notificationSchema.index({ userId: 1, createdAt: -1 });
+notificationSchema.index({ userId: 1, isRead: 1 });
 
 export const Notification = mongoose.model('Notification', notificationSchema);

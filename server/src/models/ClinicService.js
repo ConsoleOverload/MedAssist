@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { SERVICE_CATEGORIES } from '../constants/index.js';
 
 const clinicServiceSchema = new mongoose.Schema(
   {
@@ -18,13 +19,11 @@ const clinicServiceSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Department',
       required: true,
-      index: true,
     },
     category: {
       type: String,
-      enum: ['consultation', 'procedure', 'lab', 'imaging', 'nursing', 'therapy'],
+      enum: SERVICE_CATEGORIES,
       default: 'consultation',
-      index: true,
     },
     fee: {
       type: Number,
@@ -43,12 +42,14 @@ const clinicServiceSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
-      index: true,
     },
   },
   {
     timestamps: true,
   }
 );
+
+clinicServiceSchema.index({ isActive: 1, category: 1, name: 1 });
+clinicServiceSchema.index({ departmentId: 1 });
 
 export const ClinicService = mongoose.model('ClinicService', clinicServiceSchema);

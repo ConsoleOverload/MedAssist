@@ -1,15 +1,15 @@
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import { logger } from '../utils/logger.js';
 
 export const requestLogger = (req, res, next) => {
-  const requestId = req.headers['x-request-id'] || uuidv4();
-  req.requestId = requestId;
-  res.setHeader('x-request-id', requestId);
+  req.requestId = randomUUID();
+  res.setHeader('x-request-id', req.requestId);
 
   const start = Date.now();
+  // Query strings are left out on purpose: searches contain patient names and phone numbers.
+  const path = req.originalUrl.split('?')[0];
   res.on('finish', () => {
-    const duration = Date.now() - start;
-    logger.info(`${req.method} ${req.originalUrl} ${res.statusCode} - ${duration}ms [reqId: ${requestId}]`);
+    logger.info(`${req.method} ${path} ${res.statusCode} - ${Date.now() - start}ms [${req.requestId}]`);
   });
 
   next();

@@ -7,7 +7,6 @@ const doctorSchema = new mongoose.Schema(
       ref: 'User',
       required: true,
       unique: true,
-      index: true,
     },
     licenseNumber: {
       type: String,
@@ -54,7 +53,6 @@ const doctorSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
-      index: true,
     },
   },
   {

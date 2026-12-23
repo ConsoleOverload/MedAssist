@@ -1,10 +1,16 @@
 import mongoose from 'mongoose';
+import {
+  INVOICE_ITEM_CATEGORIES,
+  INVOICE_STATUS,
+  INVOICE_STATUSES,
+  PAYMENT_METHODS,
+} from '../constants/index.js';
 
 const invoiceItemSchema = new mongoose.Schema({
   description: { type: String, required: true },
   category: {
     type: String,
-    enum: ['consultation', 'lab', 'medication', 'procedure', 'other'],
+    enum: INVOICE_ITEM_CATEGORIES,
     default: 'consultation',
   },
   quantity: { type: Number, default: 1, min: 1 },
@@ -17,7 +23,7 @@ const paymentRecordSchema = new mongoose.Schema({
   amount: { type: Number, required: true, min: 0 },
   method: {
     type: String,
-    enum: ['cash', 'card', 'insurance', 'bank_transfer', 'online'],
+    enum: PAYMENT_METHODS,
     default: 'cash',
   },
   transactionReference: { type: String, default: '' },
@@ -33,18 +39,15 @@ const invoiceSchema = new mongoose.Schema(
       required: true,
       unique: true,
       uppercase: true,
-      index: true,
     },
     patientId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Patient',
       required: true,
-      index: true,
     },
     appointmentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Appointment',
-      index: true,
     },
     encounterId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -83,9 +86,8 @@ const invoiceSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['draft', 'pending', 'partially_paid', 'paid', 'cancelled'],
-      default: 'pending',
-      index: true,
+      enum: INVOICE_STATUSES,
+      default: INVOICE_STATUS.PENDING,
     },
     issueDate: {
       type: Date,
@@ -105,5 +107,9 @@ const invoiceSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+invoiceSchema.index({ patientId: 1, createdAt: -1 });
+invoiceSchema.index({ status: 1, createdAt: -1 });
+invoiceSchema.index({ createdAt: -1 });
 
 export const Invoice = mongoose.model('Invoice', invoiceSchema);

@@ -6,10 +6,12 @@
   "main": "src/index.js",
   "scripts": {
     "dev": "node --watch src/index.js",
-    "build": "echo 'Backend build not required for ES Modules'",
     "start": "node src/index.js",
     "seed": "node src/seed/seed.js",
-    "test": "node --test tests/**/*.test.js"
+    "db:local": "node src/scripts/localDatabase.js",
+    "db:check": "node src/scripts/checkDatabase.js",
+    "pretest": "node src/scripts/downloadMongo.js",
+    "test": "node --test \"tests/**/*.test.js\""
   },
   "dependencies": {
     "bcryptjs": "^3.0.2",
@@ -17,14 +19,13 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0",
     "jsonwebtoken": "^9.0.2",
-    "mongoose": "^8.9.5",
-    "morgan": "^1.10.0",
-    "multer": "^1.4.5-lts.1",
-    "uuid": "^11.0.5"
+    "mongoose": "^9.13.6",
+    "zod": "^4.6.6"
   },
   "devDependencies": {
-    "nodemon": "^3.1.9"
+    "mongodb-memory-server-core": "^12.1.0"
   }
 }

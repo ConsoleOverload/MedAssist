@@ -1,4 +1,11 @@
 import mongoose from 'mongoose';
+import {
+  LAB_CATEGORIES,
+  LAB_FLAGS,
+  LAB_PRIORITIES,
+  LAB_STATUS,
+  LAB_STATUSES,
+} from '../constants/index.js';
 
 const testResultParameterSchema = new mongoose.Schema({
   parameter: { type: String, required: true }, // e.g., "Hemoglobin", "Fasting Glucose"
@@ -7,7 +14,7 @@ const testResultParameterSchema = new mongoose.Schema({
   referenceRange: { type: String, default: '' }, // e.g., "13.8 - 17.2"
   flag: {
     type: String,
-    enum: ['normal', 'abnormal', 'critical'],
+    enum: LAB_FLAGS,
     default: 'normal',
   },
 });
@@ -19,7 +26,6 @@ const laboratoryOrderSchema = new mongoose.Schema(
       required: true,
       unique: true,
       uppercase: true,
-      index: true,
     },
     accessionNumber: {
       type: String,
@@ -30,19 +36,16 @@ const laboratoryOrderSchema = new mongoose.Schema(
     encounterId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Encounter',
-      index: true,
     },
     patientId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Patient',
       required: true,
-      index: true,
     },
     doctorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Doctor',
       required: true,
-      index: true,
     },
     testName: {
       type: String,
@@ -54,12 +57,12 @@ const laboratoryOrderSchema = new mongoose.Schema(
     },
     category: {
       type: String,
-      enum: ['Hematology', 'Biochemistry', 'Microbiology', 'Pathology', 'Immunology', 'Urinalysis'],
+      enum: LAB_CATEGORIES,
       default: 'Biochemistry',
     },
     priority: {
       type: String,
-      enum: ['routine', 'urgent', 'stat'],
+      enum: LAB_PRIORITIES,
       default: 'routine',
     },
     sampleType: {
@@ -73,18 +76,8 @@ const laboratoryOrderSchema = new mongoose.Schema(
     // Workflow state machine
     status: {
       type: String,
-      enum: [
-        'ordered',
-        'sample_collected',
-        'processing',
-        'completed_pending_verification',
-        'verified',
-        'released',
-        'cancelled',
-        'rejected',
-      ],
-      default: 'ordered',
-      index: true,
+      enum: LAB_STATUSES,
+      default: LAB_STATUS.ORDERED,
     },
     sampleCollectedAt: {
       type: Date,
@@ -134,5 +127,11 @@ const laboratoryOrderSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+laboratoryOrderSchema.index({ status: 1, createdAt: -1 });
+laboratoryOrderSchema.index({ status: 1, releasedAt: -1 });
+laboratoryOrderSchema.index({ patientId: 1, status: 1, createdAt: -1 });
+laboratoryOrderSchema.index({ doctorId: 1, status: 1, resultsEnteredAt: 1 });
+laboratoryOrderSchema.index({ encounterId: 1 });
 
 export const LaboratoryOrder = mongoose.model('LaboratoryOrder', laboratoryOrderSchema);

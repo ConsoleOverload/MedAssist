@@ -1,45 +1,27 @@
 import { Notification } from '../models/Notification.js';
-import { sendSuccess, sendError } from '../utils/response.js';
+import { notFound } from '../utils/AppError.js';
+import { sendSuccess } from '../utils/response.js';
 
-export const getMyNotifications = async (req, res, next) => {
-  try {
-    const notifications = await Notification.find({ userId: req.user.userId })
-      .sort({ createdAt: -1 })
-      .limit(30);
-
-    const unreadCount = await Notification.countDocuments({
-      userId: req.user.userId,
-      isRead: false,
-    });
-
-    return sendSuccess(res, { notifications, unreadCount });
-  } catch (error) {
-    next(error);
-  }
+export const getMyNotifications = async (req, res) => {
+  const { userId } = req.user;
+  const [notifications, unreadCount] = await Promise.all([
+    Notification.find({ userId }).sort({ createdAt: -1 }).limit(30).lean(),
+    Notification.countDocuments({ userId, isRead: false }),
+  ]);
+  return sendSuccess(res, { notifications, unreadCount });
 };
 
-export const markAsRead = async (req, res, next) => {
-  try {
-    const { id } = req.params;
+export const markAsRead = async (req, res) => {
+  const { id } = req.params;
+  const { userId } = req.user;
+  const changes = { isRead: true, readAt: new Date() };
 
-    if (id === 'all') {
-      await Notification.updateMany(
-        { userId: req.user.userId, isRead: false },
-        { isRead: true, readAt: new Date() }
-      );
-      return sendSuccess(res, null, 'All notifications marked as read');
-    }
-
-    const notification = await Notification.findOneAndUpdate(
-      { _id: id, userId: req.user.userId },
-      { isRead: true, readAt: new Date() },
-      { new: true }
-    );
-
-    if (!notification) return sendError(res, 'Notification not found', 404);
-
-    return sendSuccess(res, notification, 'Notification marked as read');
-  } catch (error) {
-    next(error);
+  if (id === 'all') {
+    await Notification.updateMany({ userId, isRead: false }, changes);
+    return sendSuccess(res, null, 'All notifications marked as read');
   }
+
+  const notification = await Notification.findOneAndUpdate({ _id: id, userId }, changes, { returnDocument: 'after' });
+  if (!notification) throw notFound('Notification');
+  return sendSuccess(res, notification, 'Notification marked as read');
 };

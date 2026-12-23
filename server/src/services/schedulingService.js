@@ -1,161 +1,143 @@
+import { ACTIVE_APPOINTMENT_STATUSES } from '../constants/index.js';
 import { Appointment } from '../models/Appointment.js';
 import { DoctorAvailability } from '../models/DoctorAvailability.js';
+import { AppError } from '../utils/AppError.js';
+import { clinicDay, clinicMinutesNow, dateOnlyRange, toDateOnly } from '../utils/clinicTime.js';
 
-// Helper to convert "HH:mm" to minutes from midnight
-export const timeToMinutes = (timeStr) => {
-  const [hours, minutes] = timeStr.split(':').map(Number);
+// Used only for doctors who have never had a schedule configured.
+const DEFAULT_SCHEDULE = Object.freeze({
+  startTime: '08:00',
+  endTime: '18:00',
+  slotDurationMinutes: 30,
+  breakStartTime: '13:00',
+  breakEndTime: '14:00',
+});
+
+export const timeToMinutes = (time) => {
+  const [hours, minutes] = time.split(':').map(Number);
   return hours * 60 + minutes;
 };
 
-// Helper to convert minutes from midnight to "HH:mm"
-export const minutesToTime = (minutes) => {
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
+export const minutesToTime = (minutes) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
+
+const overlaps = (startA, endA, startB, endB) => startA < endB && endA > startB;
+
+/** The doctor's working hours for a weekday, or null when it is their day off. */
+const getSchedule = async (doctorId, dayOfWeek) => {
+  const schedules = await DoctorAvailability.find({ doctorId }).lean();
+  if (schedules.length === 0) return DEFAULT_SCHEDULE;
+  const schedule = schedules.find((item) => item.dayOfWeek === dayOfWeek);
+  return schedule?.isAvailable ? schedule : null;
 };
 
-/**
- * Calculates start/end dates for a local day to prevent timezone shift issues
- */
-export const getDayDateRange = (dateInput) => {
-  const d = new Date(dateInput);
-  const startOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
-  const endOfDay = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
-  return { startOfDay, endOfDay, dayOfWeek: d.getDay() };
-};
-
-/**
- * Generates available appointment slots for a doctor on a specific date
- */
-export const getAvailableSlots = async (doctorId, dateStr) => {
-  const { startOfDay, endOfDay, dayOfWeek } = getDayDateRange(dateStr);
-
-  // 1. Fetch Doctor's availability configuration for this day of week
-  let availability = await DoctorAvailability.findOne({
-    doctorId,
-    dayOfWeek,
-    isAvailable: true,
-  });
-
-  if (!availability) {
-    // Fallback to standard clinic working hours 08:00 - 18:00
-    availability = {
-      startTime: '08:00',
-      endTime: '18:00',
-      slotDurationMinutes: 30,
-      breakStartTime: '13:00',
-      breakEndTime: '14:00',
+/** Lists every slot in a doctor's day, marking which are free and why the others are not. */
+export const getAvailableSlots = async (doctorId, date) => {
+  const dayOfWeek = toDateOnly(date).getUTCDay();
+  const schedule = await getSchedule(doctorId, dayOfWeek);
+  if (!schedule) {
+    return {
+      isAvailable: false,
+      dayOfWeek,
+      workingHours: null,
+      slots: [],
+      message: 'The doctor does not work on this day. Please choose another date.',
     };
   }
 
-  // 2. Fetch all existing active bookings for this doctor on this day
-  const existingAppointments = await Appointment.find({
+  const appointments = await Appointment.find({
     doctorId,
-    appointmentDate: { $gte: startOfDay, $lte: endOfDay },
-    status: { $in: ['booked', 'arrived', 'in-consultation'] },
-  }).select('startTime endTime status');
+    appointmentDate: dateOnlyRange(date),
+    status: { $in: ACTIVE_APPOINTMENT_STATUSES },
+  })
+    .select('startTime endTime')
+    .lean();
+  const booked = appointments.map((a) => [timeToMinutes(a.startTime), timeToMinutes(a.endTime)]);
 
-  const bookedStartTimes = new Set(existingAppointments.map((a) => a.startTime));
+  const day = toDateOnly(date).toISOString().slice(0, 10);
+  const today = clinicDay();
+  const minutesNow = clinicMinutesNow();
+  const isPast = (start) => day < today || (day === today && start < minutesNow);
 
-  // 3. Generate candidate slots
-  const startMins = timeToMinutes(availability.startTime);
-  const endMins = timeToMinutes(availability.endTime);
-  const slotDuration = availability.slotDurationMinutes || 30;
-
-  const breakStartMins = availability.breakStartTime ? timeToMinutes(availability.breakStartTime) : -1;
-  const breakEndMins = availability.breakEndTime ? timeToMinutes(availability.breakEndTime) : -1;
+  const duration = schedule.slotDurationMinutes || 30;
+  const dayEnd = timeToMinutes(schedule.endTime);
+  const hasBreak = Boolean(schedule.breakStartTime && schedule.breakEndTime);
+  const breakStart = hasBreak ? timeToMinutes(schedule.breakStartTime) : 0;
+  const breakEnd = hasBreak ? timeToMinutes(schedule.breakEndTime) : 0;
 
   const slots = [];
-  let currentMins = startMins;
-
-  while (currentMins + slotDuration <= endMins) {
-    const slotStartTime = minutesToTime(currentMins);
-    const slotEndTime = minutesToTime(currentMins + slotDuration);
-
-    // Check if slot falls in lunch / break
-    const isInBreak =
-      breakStartMins !== -1 &&
-      breakEndMins !== -1 &&
-      currentMins >= breakStartMins &&
-      currentMins < breakEndMins;
-
-    const isBooked = bookedStartTimes.has(slotStartTime);
+  for (let start = timeToMinutes(schedule.startTime); start + duration <= dayEnd; start += duration) {
+    const end = start + duration;
+    let reason = 'Available';
+    if (hasBreak && overlaps(start, end, breakStart, breakEnd)) reason = 'Scheduled Break';
+    else if (booked.some(([from, to]) => overlaps(start, end, from, to))) reason = 'Already Booked';
+    else if (isPast(start)) reason = 'Time Passed';
 
     slots.push({
-      startTime: slotStartTime,
-      endTime: slotEndTime,
-      isAvailable: !isInBreak && !isBooked,
-      reason: isInBreak ? 'Scheduled Break' : isBooked ? 'Already Booked' : 'Available',
+      startTime: minutesToTime(start),
+      endTime: minutesToTime(end),
+      isAvailable: reason === 'Available',
+      reason,
     });
-
-    currentMins += slotDuration;
   }
 
   return {
     isAvailable: true,
     dayOfWeek,
-    workingHours: `${availability.startTime} - ${availability.endTime}`,
+    workingHours: `${schedule.startTime} - ${schedule.endTime}`,
     slots,
   };
 };
 
 /**
- * Atomically validates that a slot is free before booking
+ * Confirms a requested time is a free slot and returns it. This gives a helpful message early;
+ * the unique index on Appointment is what guarantees no double booking under concurrency.
  */
-export const validateSlotAvailability = async (doctorId, dateStr, startTime, excludeAppointmentId = null) => {
-  const { startOfDay, endOfDay, dayOfWeek } = getDayDateRange(dateStr);
+export const validateSlotAvailability = async (doctorId, date, startTime) => {
+  const { isAvailable, message, workingHours, slots } = await getAvailableSlots(doctorId, date);
+  if (!isAvailable) throw new AppError(message, 409);
 
-  // Check working schedule
-  let availability = await DoctorAvailability.findOne({
-    doctorId,
-    dayOfWeek,
-    isAvailable: true,
-  });
-
-  if (!availability) {
-    availability = {
-      startTime: '08:00',
-      endTime: '20:00',
-      slotDurationMinutes: 30,
-    };
+  const slot = slots.find((item) => item.startTime === startTime);
+  if (!slot) {
+    throw new AppError(`${startTime} is outside the doctor's working hours (${workingHours}).`, 409);
   }
-
-  const slotMins = timeToMinutes(startTime);
-  const startMins = timeToMinutes(availability.startTime);
-  const endMins = timeToMinutes(availability.endTime);
-
-  if (slotMins < startMins || slotMins >= endMins) {
-    throw new Error(`Requested time ${startTime} is outside the doctor's working hours (${availability.startTime}-${availability.endTime})`);
+  if (slot.reason === 'Scheduled Break') {
+    throw new AppError(`${startTime} falls during the doctor's scheduled break.`, 409);
   }
-
-  if (availability.breakStartTime && availability.breakEndTime) {
-    const breakStart = timeToMinutes(availability.breakStartTime);
-    const breakEnd = timeToMinutes(availability.breakEndTime);
-    if (slotMins >= breakStart && slotMins < breakEnd) {
-      throw new Error(`Requested time ${startTime} falls during the doctor's scheduled break`);
-    }
+  if (slot.reason === 'Time Passed') {
+    throw new AppError(`${startTime} has already passed. Please choose a later slot.`, 409);
   }
+  if (!slot.isAvailable) {
+    throw new AppError('That time slot is already booked. Please choose another.', 409);
+  }
+  return slot;
+};
 
-  // Conflict query
-  const query = {
-    doctorId,
-    appointmentDate: { $gte: startOfDay, $lte: endOfDay },
-    startTime,
-    status: { $in: ['booked', 'arrived', 'in-consultation'] },
+/** The first free slot of the day, or null. */
+export const findNextFreeSlot = async (doctorId, date) => {
+  const { slots } = await getAvailableSlots(doctorId, date);
+  return slots.find((slot) => slot.isAvailable) ?? null;
+};
+
+/**
+ * A time for a walk-in patient. Walk-ins are never turned away: when no regular slot is left
+ * they are placed at the current minute, and the queue token decides who is seen next.
+ */
+export const findWalkInTime = async (doctorId, date) => {
+  const slot = await findNextFreeSlot(doctorId, date);
+  if (slot) return slot;
+
+  const taken = new Set(
+    await Appointment.distinct('startTime', {
+      doctorId,
+      appointmentDate: dateOnlyRange(date),
+      status: { $in: ACTIVE_APPOINTMENT_STATUSES },
+    })
+  );
+  let start = clinicMinutesNow();
+  while (taken.has(minutesToTime(start)) && start < 24 * 60 - 1) start += 1;
+  return {
+    startTime: minutesToTime(start),
+    endTime: minutesToTime(Math.min(start + 15, 24 * 60 - 1)),
   };
-
-  if (excludeAppointmentId) {
-    query._id = { $ne: excludeAppointmentId };
-  }
-
-  const conflict = await Appointment.findOne(query);
-  if (conflict) {
-    throw new Error(`Conflict detected: Doctor already has an active appointment at ${startTime} on this date.`);
-  }
-
-  // Slot duration
-  const slotDuration = availability.slotDurationMinutes || 30;
-  const endTime = minutesToTime(slotMins + slotDuration);
-
-  return { isValid: true, endTime };
 };

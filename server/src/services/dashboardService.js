@@ -1,0 +1,194 @@
+import mongoose from 'mongoose';
+import { ENV } from '../config/env.js';
+import { APPOINTMENT_STATUS, INVOICE_STATUS, LAB_STATUS } from '../constants/index.js';
+import { PATIENT_CLINICAL, withDoctor, withPatient } from '../constants/projections.js';
+import { Appointment } from '../models/Appointment.js';
+import { Department } from '../models/Department.js';
+import { Doctor } from '../models/Doctor.js';
+import { Encounter } from '../models/Encounter.js';
+import { Invoice } from '../models/Invoice.js';
+import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
+import { Patient } from '../models/Patient.js';
+import { Prescription } from '../models/Prescription.js';
+import { clinicTodayInstants, dateOnlyRange } from '../utils/clinicTime.js';
+import { releasedToPatient } from './labService.js';
+
+const { ARRIVED, BOOKED, COMPLETED, IN_CONSULTATION } = APPOINTMENT_STATUS;
+
+const countByStatus = async (model, match) => {
+  const rows = await model.aggregate([{ $match: match }, { $group: { _id: '$status', count: { $sum: 1 } } }]);
+  const counts = Object.fromEntries(rows.map(({ _id, count }) => [_id, count]));
+  return {
+    get: (status) => counts[status] ?? 0,
+    total: rows.reduce((sum, { count }) => sum + count, 0),
+  };
+};
+
+const sumPayments = async (match = {}) => {
+  const [row] = await Invoice.aggregate([
+    { $match: match },
+    { $group: { _id: null, total: { $sum: '$paidAmount' } } },
+  ]);
+  return row?.total ?? 0;
+};
+
+export const getAdminDashboard = async () => {
+  const [totalPatients, today, activeDoctors, departments, totalRevenue, recentAppointments] =
+    await Promise.all([
+      Patient.countDocuments({ isActive: true }),
+      countByStatus(Appointment, { appointmentDate: dateOnlyRange() }),
+      Doctor.countDocuments({ isActive: true }),
+      Department.countDocuments({ isActive: true }),
+      sumPayments({ status: { $in: [INVOICE_STATUS.PAID, INVOICE_STATUS.PARTIALLY_PAID] } }),
+      Appointment.find()
+        .populate([withPatient(), withDoctor])
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean(),
+    ]);
+
+  return {
+    kpis: {
+      totalPatients,
+      appointmentsToday: today.total,
+      totalToday: today.total,
+      arrivedQueue: today.get(ARRIVED),
+      inConsultation: today.get(IN_CONSULTATION),
+      completedToday: today.get(COMPLETED),
+      activeDoctors,
+      departments,
+      totalRevenue,
+    },
+    recentAppointments,
+    system: {
+      database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
+      aiProvider: ENV.GEMINI_API_KEY ? 'Gemini' : 'Built-in',
+    },
+  };
+};
+
+/** Doctors see their own day. Administrators have no doctor profile, so they see the whole clinic. */
+export const getDoctorDashboard = async ({ doctorId }) => {
+  const mine = doctorId ? { doctorId } : {};
+  const pendingFilter = { ...mine, status: LAB_STATUS.PENDING_VERIFICATION };
+
+  const [appointments, pendingApprovals, pendingLabVerifications, criticalLabs] = await Promise.all([
+    Appointment.find({ ...mine, appointmentDate: dateOnlyRange() })
+      .populate([withPatient(PATIENT_CLINICAL), withDoctor])
+      .sort({ startTime: 1 })
+      .limit(200)
+      .lean(),
+    LaboratoryOrder.find(pendingFilter)
+      .populate([withPatient(), { path: 'resultsEnteredBy', select: 'name' }])
+      .sort({ resultsEnteredAt: 1 })
+      .limit(10)
+      .lean(),
+    LaboratoryOrder.countDocuments(pendingFilter),
+    LaboratoryOrder.countDocuments({ ...pendingFilter, 'results.flag': 'critical' }),
+  ]);
+
+  const encounters = await Encounter.find({ appointmentId: { $in: appointments.map((a) => a._id) } })
+    .select('appointmentId status vitals')
+    .lean();
+  const encounterFor = new Map(encounters.map((item) => [item.appointmentId.toString(), item]));
+  const count = (status) => appointments.filter((item) => item.status === status).length;
+
+  return {
+    kpis: {
+      totalToday: appointments.length,
+      arrivedQueue: count(ARRIVED),
+      inConsultation: count(IN_CONSULTATION),
+      completedToday: count(COMPLETED),
+      pendingLabVerifications,
+      criticalLabs,
+    },
+    todayAppointments: appointments.map((item) => ({
+      ...item,
+      encounter: encounterFor.get(item._id.toString()) ?? null,
+    })),
+    pendingApprovals,
+  };
+};
+
+export const getReceptionDashboard = async () => {
+  const today = { appointmentDate: dateOnlyRange() };
+  const [counts, waitingQueue, expectedToday, pendingInvoices, totalRegisteredPatients] = await Promise.all([
+    countByStatus(Appointment, today),
+    Appointment.find({ ...today, status: { $in: [ARRIVED, IN_CONSULTATION] } })
+      .populate([withPatient(), withDoctor])
+      .sort({ checkInTime: 1 })
+      .limit(200)
+      .lean(),
+    Appointment.find({ ...today, status: BOOKED })
+      .populate([withPatient(), withDoctor])
+      .sort({ startTime: 1 })
+      .limit(200)
+      .lean(),
+    Invoice.countDocuments({ status: { $in: [INVOICE_STATUS.PENDING, INVOICE_STATUS.PARTIALLY_PAID] } }),
+    Patient.countDocuments({ isActive: true }),
+  ]);
+
+  return {
+    kpis: {
+      appointmentsToday: counts.total,
+      inWaitingRoom: counts.get(ARRIVED),
+      inConsultation: counts.get(IN_CONSULTATION),
+      pendingInvoices,
+      totalRegisteredPatients,
+    },
+    waitingQueue,
+    expectedToday,
+  };
+};
+
+export const getLabDashboard = async () => {
+  const [counts, releasedToday] = await Promise.all([
+    countByStatus(LaboratoryOrder, { status: { $ne: LAB_STATUS.RELEASED } }),
+    LaboratoryOrder.countDocuments({ status: LAB_STATUS.RELEASED, releasedAt: clinicTodayInstants() }),
+  ]);
+  return {
+    kpis: {
+      ordered: counts.get(LAB_STATUS.ORDERED),
+      sampleCollected: counts.get(LAB_STATUS.SAMPLE_COLLECTED),
+      processing: counts.get(LAB_STATUS.IN_PROCESSING),
+      pendingVerification: counts.get(LAB_STATUS.PENDING_VERIFICATION),
+      verified: counts.get(LAB_STATUS.VERIFIED),
+      releasedToday,
+    },
+  };
+};
+
+export const getPatientDashboard = async ({ patientId }) => {
+  if (!patientId) {
+    return {
+      kpis: { upcomingCount: 0, activePrescriptions: 0, releasedLabReports: 0, unpaidInvoices: 0 },
+      upcomingAppointments: [],
+    };
+  }
+
+  const upcoming = {
+    patientId,
+    appointmentDate: { $gte: dateOnlyRange().$gte },
+    status: { $in: [BOOKED, ARRIVED, IN_CONSULTATION] },
+  };
+  const [upcomingAppointments, upcomingCount, activePrescriptions, releasedLabReports, unpaidInvoices] =
+    await Promise.all([
+      Appointment.find(upcoming)
+        .populate(withDoctor)
+        .sort({ appointmentDate: 1, startTime: 1 })
+        .limit(3)
+        .lean(),
+      Appointment.countDocuments(upcoming),
+      Prescription.countDocuments({ patientId, status: 'active' }),
+      LaboratoryOrder.countDocuments(releasedToPatient(patientId)),
+      Invoice.countDocuments({
+        patientId,
+        status: { $in: [INVOICE_STATUS.PENDING, INVOICE_STATUS.PARTIALLY_PAID] },
+      }),
+    ]);
+
+  return {
+    kpis: { upcomingCount, activePrescriptions, releasedLabReports, unpaidInvoices },
+    upcomingAppointments,
+  };
+};

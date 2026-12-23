@@ -1,281 +1,146 @@
+import { LAB_STATUS, ROLES } from '../constants/index.js';
+import { withDoctor, withName, withPatient } from '../constants/projections.js';
 import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
 import { Patient } from '../models/Patient.js';
-import { recordAuditEvent } from '../services/auditService.js';
-import { createNotification } from '../services/notificationService.js';
-import { sendSuccess, sendError } from '../utils/response.js';
+import { recordAudit } from '../services/auditService.js';
+import { advanceLabOrder, releasedToPatient } from '../services/labService.js';
+import { notify } from '../services/notificationService.js';
+import { nextAccessionNumber, nextLabOrderNumber } from '../services/sequenceService.js';
+import { AppError, notFound } from '../utils/AppError.js';
+import { paginate } from '../utils/query.js';
+import { sendSuccess } from '../utils/response.js';
 
-export const listLabOrders = async (req, res, next) => {
-  try {
-    const { status, priority, patientId, testCode } = req.query;
-    const query = {};
+const orderDetails = [
+  withPatient(),
+  withDoctor,
+  withName('sampleCollectedBy'),
+  withName('resultsEnteredBy'),
+  withName('verifiedBy'),
+  withName('releasedBy'),
+];
 
-    if (req.user.role === 'patient') {
-      if (!req.user.patientId) return sendSuccess(res, []);
-      query.patientId = req.user.patientId;
-      // Critical privacy rule: patients can ONLY see released lab orders!
-      query.status = 'released';
-    } else {
-      if (status) query.status = status;
-      if (priority) query.priority = priority;
-      if (patientId) query.patientId = patientId;
-      if (testCode) query.testCode = testCode;
-    }
+const auditOrder = (req, action, order, details) =>
+  recordAudit(req, { action, resourceType: 'LaboratoryOrder', resourceId: order._id, details });
 
-    const orders = await LaboratoryOrder.find(query)
-      .populate('patientId', 'firstName lastName mrn dateOfBirth gender phone')
-      .populate({ path: 'doctorId', populate: { path: 'userId', select: 'name' } })
-      .populate('sampleCollectedBy', 'name')
-      .populate('verifiedBy', 'name')
-      .populate('releasedBy', 'name')
-      .sort({ createdAt: -1 });
+export const listLabOrders = async (req, res) => {
+  const { page, limit, ...filters } = req.query;
+  let filter = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined));
 
-    return sendSuccess(res, orders);
-  } catch (error) {
-    next(error);
+  if (req.user.role === ROLES.PATIENT) {
+    if (!req.user.patientId) return sendSuccess(res, []);
+    filter = releasedToPatient(req.user.patientId);
   }
+
+  const { items, meta } = await paginate(LaboratoryOrder, filter, {
+    page,
+    limit,
+    sort: { createdAt: -1 },
+    populate: orderDetails,
+  });
+  return sendSuccess(res, items, 'Lab orders retrieved', 200, meta);
 };
 
-export const createLabOrder = async (req, res, next) => {
-  try {
-    const { encounterId, patientId, testName, testCode, category, priority, sampleType, clinicalNotes } = req.body;
+export const getLabOrderById = async (req, res) => {
+  const { id } = req.params;
+  const filter =
+    req.user.role === ROLES.PATIENT ? { _id: id, ...releasedToPatient(req.user.patientId) } : { _id: id };
 
-    if (!patientId || !testName || !testCode) {
-      return sendError(res, 'Patient ID, test name, and test code are required', 400);
-    }
+  const order = await LaboratoryOrder.findOne(filter).populate(orderDetails).lean();
+  if (!order) throw notFound('Lab report');
 
-    const doctorId = req.body.doctorId || req.user.doctorId;
-    if (!doctorId) {
-      return sendError(res, 'Doctor identification is required', 400);
-    }
-
-    const count = await LaboratoryOrder.countDocuments();
-    const orderNumber = `LAB-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(count + 1).padStart(3, '0')}`;
-
-    const order = await LaboratoryOrder.create({
-      orderNumber,
-      encounterId,
-      patientId,
-      doctorId,
-      testName,
-      testCode,
-      category: category || 'Biochemistry',
-      priority: priority || 'routine',
-      sampleType: sampleType || 'Blood (Serum)',
-      clinicalNotes: clinicalNotes || '',
-      status: 'ordered',
-    });
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'LAB_ORDER_CREATE',
-      resourceType: 'LaboratoryOrder',
-      resourceId: order._id,
-      outcome: 'success',
-      details: { orderNumber, testCode, testName },
-      req,
-    });
-
-    return sendSuccess(res, order, 'Laboratory test ordered successfully', 201);
-  } catch (error) {
-    next(error);
-  }
+  await auditOrder(req, 'LAB_REPORT_VIEW', order);
+  return sendSuccess(res, order);
 };
 
-export const collectSample = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { accessionNumber } = req.body;
+export const createLabOrder = async (req, res) => {
+  const doctorId = req.body.doctorId || req.user.doctorId;
+  if (!doctorId) throw new AppError('Choose the ordering doctor.', 422);
+  if (!(await Patient.exists({ _id: req.body.patientId }))) throw notFound('Patient');
 
-    const order = await LaboratoryOrder.findById(id);
-    if (!order) return sendError(res, 'Lab order not found', 404);
-
-    if (order.status !== 'ordered') {
-      return sendError(res, `Cannot collect sample for order in status '${order.status}'`, 400);
-    }
-
-    const generatedAccession = accessionNumber || `ACC-${Date.now().toString().slice(-6)}`;
-
-    order.accessionNumber = generatedAccession;
-    order.sampleCollectedAt = new Date();
-    order.sampleCollectedBy = req.user.userId;
-    order.status = 'sample_collected';
-
-    await order.save();
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'LAB_SAMPLE_COLLECTED',
-      resourceType: 'LaboratoryOrder',
-      resourceId: order._id,
-      outcome: 'success',
-      details: { accessionNumber: generatedAccession },
-      req,
-    });
-
-    return sendSuccess(res, order, 'Sample collected and accessioned');
-  } catch (error) {
-    next(error);
-  }
+  const order = await LaboratoryOrder.create({
+    ...req.body,
+    doctorId,
+    orderNumber: await nextLabOrderNumber(),
+    status: LAB_STATUS.ORDERED,
+  });
+  await auditOrder(req, 'LAB_ORDER_CREATE', order, {
+    orderNumber: order.orderNumber,
+    testCode: order.testCode,
+  });
+  return sendSuccess(res, order, 'Lab test ordered', 201);
 };
 
-export const startProcessing = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const order = await LaboratoryOrder.findById(id);
-    if (!order) return sendError(res, 'Lab order not found', 404);
-
-    order.status = 'processing';
-    order.processingStartedAt = new Date();
-    await order.save();
-
-    return sendSuccess(res, order, 'Sample is now in processing');
-  } catch (error) {
-    next(error);
-  }
+export const collectSample = async (req, res) => {
+  const accessionNumber = (req.body.accessionNumber || (await nextAccessionNumber())).toUpperCase();
+  const order = await advanceLabOrder(req.params.id, {
+    from: [LAB_STATUS.ORDERED],
+    to: LAB_STATUS.SAMPLE_COLLECTED,
+    changes: { accessionNumber, sampleCollectedAt: new Date(), sampleCollectedBy: req.user.userId },
+  });
+  await auditOrder(req, 'LAB_SAMPLE_COLLECTED', order, { accessionNumber });
+  return sendSuccess(res, order, `Sample collected. Accession number: ${accessionNumber}`);
 };
 
-export const enterResults = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { results, technicianNotes } = req.body; // array of { parameter, value, unit, referenceRange, flag }
-
-    if (!Array.isArray(results) || results.length === 0) {
-      return sendError(res, 'At least one test result parameter is required', 400);
-    }
-
-    const order = await LaboratoryOrder.findById(id);
-    if (!order) return sendError(res, 'Lab order not found', 404);
-
-    order.results = results;
-    order.technicianNotes = technicianNotes || order.technicianNotes;
-    order.resultsEnteredAt = new Date();
-    order.resultsEnteredBy = req.user.userId;
-    order.status = 'completed_pending_verification';
-
-    await order.save();
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'LAB_RESULTS_ENTERED',
-      resourceType: 'LaboratoryOrder',
-      resourceId: order._id,
-      outcome: 'success',
-      details: { parametersCount: results.length },
-      req,
-    });
-
-    return sendSuccess(res, order, 'Test results entered and submitted for clinical verification');
-  } catch (error) {
-    next(error);
-  }
+export const startProcessing = async (req, res) => {
+  const order = await advanceLabOrder(req.params.id, {
+    from: [LAB_STATUS.SAMPLE_COLLECTED],
+    to: LAB_STATUS.IN_PROCESSING,
+    changes: { processingStartedAt: new Date() },
+  });
+  await auditOrder(req, 'LAB_PROCESSING_STARTED', order);
+  return sendSuccess(res, order, 'Sample is now in processing');
 };
 
-export const verifyResults = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const order = await LaboratoryOrder.findById(id);
-    if (!order) return sendError(res, 'Lab order not found', 404);
-
-    if (order.status !== 'completed_pending_verification') {
-      return sendError(res, 'Only results in status "completed_pending_verification" can be verified', 400);
-    }
-
-    order.status = 'verified';
-    order.verifiedAt = new Date();
-    order.verifiedBy = req.user.userId;
-
-    await order.save();
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'LAB_RESULTS_VERIFIED',
-      resourceType: 'LaboratoryOrder',
-      resourceId: order._id,
-      outcome: 'success',
-      req,
-    });
-
-    return sendSuccess(res, order, 'Lab results verified successfully');
-  } catch (error) {
-    next(error);
-  }
+export const enterResults = async (req, res) => {
+  const { results, technicianNotes } = req.body;
+  const order = await advanceLabOrder(req.params.id, {
+    // Results may be corrected until someone verifies them, and never afterwards.
+    from: [LAB_STATUS.IN_PROCESSING, LAB_STATUS.PENDING_VERIFICATION],
+    to: LAB_STATUS.PENDING_VERIFICATION,
+    changes: {
+      results,
+      ...(technicianNotes !== undefined ? { technicianNotes } : {}),
+      resultsEnteredAt: new Date(),
+      resultsEnteredBy: req.user.userId,
+    },
+  });
+  await auditOrder(req, 'LAB_RESULTS_ENTERED', order, { parametersCount: results.length });
+  return sendSuccess(res, order, 'Results submitted for verification');
 };
 
-export const releaseResults = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const order = await LaboratoryOrder.findById(id).populate('patientId');
-    if (!order) return sendError(res, 'Lab order not found', 404);
-
-    if (order.status !== 'verified') {
-      return sendError(res, 'Results must be clinically verified before releasing to patient portal', 400);
-    }
-
-    order.status = 'released';
-    order.releasedAt = new Date();
-    order.releasedBy = req.user.userId;
-
-    await order.save();
-
-    // Send notification to patient
-    if (order.patientId?.userId) {
-      await createNotification({
-        userId: order.patientId.userId,
-        title: 'Laboratory Report Available',
-        message: `Your test report for ${order.testName} has been verified and released. You can now view and download it in your portal.`,
-        type: 'lab',
-        link: '/patient/lab-reports',
-      });
-    }
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'LAB_RESULTS_RELEASED_TO_PATIENT',
-      resourceType: 'LaboratoryOrder',
-      resourceId: order._id,
-      outcome: 'success',
-      req,
-    });
-
-    return sendSuccess(res, order, 'Results released to patient portal');
-  } catch (error) {
-    next(error);
+export const verifyResults = async (req, res) => {
+  const { id } = req.params;
+  const enteredByMe = { _id: id, resultsEnteredBy: req.user.userId, status: LAB_STATUS.PENDING_VERIFICATION };
+  if (await LaboratoryOrder.exists(enteredByMe)) {
+    throw new AppError('Results must be verified by someone other than the person who entered them.', 403);
   }
+
+  const order = await advanceLabOrder(id, {
+    from: [LAB_STATUS.PENDING_VERIFICATION],
+    to: LAB_STATUS.VERIFIED,
+    changes: { verifiedAt: new Date(), verifiedBy: req.user.userId },
+    where: { resultsEnteredBy: { $ne: req.user.userId } },
+  });
+  await auditOrder(req, 'LAB_RESULTS_VERIFIED', order);
+  return sendSuccess(res, order, 'Results verified');
 };
 
-export const getLabOrderById = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const order = await LaboratoryOrder.findById(id)
-      .populate('patientId')
-      .populate({ path: 'doctorId', populate: { path: 'userId', select: 'name' } })
-      .populate('sampleCollectedBy', 'name')
-      .populate('verifiedBy', 'name')
-      .populate('releasedBy', 'name');
+export const releaseResults = async (req, res) => {
+  const order = await advanceLabOrder(req.params.id, {
+    from: [LAB_STATUS.VERIFIED],
+    to: LAB_STATUS.RELEASED,
+    changes: { releasedAt: new Date(), releasedBy: req.user.userId },
+    where: { verifiedAt: { $ne: null }, verifiedBy: { $ne: null } },
+  });
 
-    if (!order) return sendError(res, 'Lab order not found', 404);
-
-    if (req.user.role === 'patient') {
-      if (order.status !== 'released') {
-        return sendError(res, 'This laboratory report has not yet been released by the clinical team.', 403);
-      }
-      if (req.user.patientId && req.user.patientId.toString() !== order.patientId._id.toString()) {
-        return sendError(res, 'Access denied', 403);
-      }
-    }
-
-    return sendSuccess(res, order);
-  } catch (error) {
-    next(error);
-  }
+  const patient = await Patient.findById(order.patientId).select('userId').lean();
+  await notify({
+    userId: patient?.userId,
+    title: 'Lab report available',
+    message: `Your report for ${order.testName} is ready to view.`,
+    type: 'lab',
+    link: '/patient/lab-reports',
+  });
+  await auditOrder(req, 'LAB_RESULTS_RELEASED_TO_PATIENT', order);
+  return sendSuccess(res, order, 'Results released to the patient');
 };

@@ -1,45 +1,39 @@
+import { User } from '../models/User.js';
+import { AppError } from '../utils/AppError.js';
 import { verifyAccessToken } from '../utils/token.js';
-import { sendError } from '../utils/response.js';
+import { asyncHandler } from './asyncHandler.js';
 
-export const authenticate = (req, res, next) => {
-  try {
-    let token = null;
-
-    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-      token = req.headers.authorization.split(' ')[1];
-    } else if (req.cookies && req.cookies.token) {
-      token = req.cookies.token;
-    }
-
-    if (!token) {
-      return sendError(res, 'Authentication required. No token provided.', 401);
-    }
-
-    const decoded = verifyAccessToken(token);
-    req.user = decoded;
-    next();
-  } catch (err) {
-    if (err.name === 'TokenExpiredError') {
-      return sendError(res, 'Session token expired. Please sign in again.', 401);
-    }
-    return sendError(res, 'Invalid authentication token.', 401);
+/**
+ * Requires a valid access token and re-reads the account on each request, so deactivating a
+ * user or changing their role takes effect immediately rather than when the token expires.
+ */
+export const authenticate = asyncHandler(async (req, res, next) => {
+  const [scheme, token] = (req.headers.authorization || '').split(' ');
+  if (scheme !== 'Bearer' || !token) {
+    throw new AppError('Authentication required. Please sign in.', 401);
   }
-};
 
-export const optionalAuthenticate = (req, res, next) => {
+  let decoded;
   try {
-    let token = null;
-    if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
-      token = req.headers.authorization.split(' ')[1];
-    } else if (req.cookies && req.cookies.token) {
-      token = req.cookies.token;
-    }
-
-    if (token) {
-      req.user = verifyAccessToken(token);
-    }
+    decoded = verifyAccessToken(token);
   } catch {
-    // Ignore invalid token for optional auth
+    throw new AppError('Your session has expired. Please sign in again.', 401);
   }
+
+  const user = await User.findById(decoded.userId)
+    .select('name email role isActive patientProfile doctorProfile')
+    .lean();
+  if (!user || !user.isActive) {
+    throw new AppError('This account is no longer active.', 401);
+  }
+
+  req.user = {
+    userId: user._id.toString(),
+    email: user.email,
+    name: user.name,
+    role: user.role,
+    patientId: user.patientProfile?.toString(),
+    doctorId: user.doctorProfile?.toString(),
+  };
   next();
-};
+});

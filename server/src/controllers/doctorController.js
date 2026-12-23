@@ -1,100 +1,73 @@
+import { ROLES } from '../constants/index.js';
 import { Doctor } from '../models/Doctor.js';
 import { DoctorAvailability } from '../models/DoctorAvailability.js';
+import { recordAudit } from '../services/auditService.js';
 import { getAvailableSlots } from '../services/schedulingService.js';
-import { sendSuccess, sendError } from '../utils/response.js';
+import { AppError, notFound } from '../utils/AppError.js';
+import { sendSuccess } from '../utils/response.js';
 
-export const listDoctors = async (req, res, next) => {
-  try {
-    const { departmentId, search } = req.query;
-    const query = { isActive: true };
+/** Doctors' contact details are for colleagues only. */
+const doctorDetails = (role) => [
+  { path: 'userId', select: role === ROLES.PATIENT ? 'name avatar' : 'name email phone avatar' },
+  { path: 'departmentId', select: 'name code color description' },
+];
 
-    if (departmentId) {
-      query.departmentId = departmentId;
-    }
+export const listDoctors = async (req, res) => {
+  const { departmentId, search } = req.query;
+  const filter = { isActive: true };
+  if (departmentId) filter.departmentId = departmentId;
 
-    const doctors = await Doctor.find(query)
-      .populate('userId', 'name email phone avatar')
-      .populate('departmentId', 'name code color')
-      .sort({ createdAt: -1 });
-
-    let filtered = doctors;
-    if (search) {
-      const s = search.toLowerCase();
-      filtered = doctors.filter(
-        (doc) =>
-          doc.userId?.name?.toLowerCase().includes(s) ||
-          doc.specialties?.some((spec) => spec.toLowerCase().includes(s)) ||
-          doc.departmentId?.name?.toLowerCase().includes(s)
-      );
-    }
-
-    return sendSuccess(res, filtered);
-  } catch (error) {
-    next(error);
+  let doctors = await Doctor.find(filter)
+    .populate(doctorDetails(req.user.role))
+    .sort({ createdAt: 1 })
+    .lean();
+  if (search) {
+    // The clinic's doctor list is small, and the name lives on the linked user account.
+    const term = search.toLowerCase();
+    doctors = doctors.filter((doctor) =>
+      [doctor.userId?.name, doctor.departmentId?.name, ...(doctor.specialties || [])].some((value) =>
+        value?.toLowerCase().includes(term)
+      )
+    );
   }
+  return sendSuccess(res, doctors);
 };
 
-export const getDoctorById = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const doctor = await Doctor.findById(id)
-      .populate('userId', 'name email phone avatar')
-      .populate('departmentId', 'name code color description');
-
-    if (!doctor) {
-      return sendError(res, 'Doctor not found', 404);
-    }
-
-    const schedules = await DoctorAvailability.find({ doctorId: doctor._id }).sort({ dayOfWeek: 1 });
-
-    return sendSuccess(res, {
-      ...doctor.toObject(),
-      schedules,
-    });
-  } catch (error) {
-    next(error);
-  }
+export const getDoctorById = async (req, res) => {
+  const [doctor, schedules] = await Promise.all([
+    Doctor.findById(req.params.id).populate(doctorDetails(req.user.role)).lean(),
+    DoctorAvailability.find({ doctorId: req.params.id }).sort({ dayOfWeek: 1 }).lean(),
+  ]);
+  if (!doctor) throw notFound('Doctor');
+  return sendSuccess(res, { ...doctor, schedules });
 };
 
-export const updateAvailability = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { schedules } = req.body; // array of { dayOfWeek, startTime, endTime, breakStartTime, breakEndTime, slotDurationMinutes, isAvailable }
+export const updateAvailability = async (req, res) => {
+  const { id } = req.params;
+  if (req.user.role === ROLES.DOCTOR && req.user.doctorId !== id) {
+    throw new AppError('You can only change your own schedule.', 403);
+  }
+  if (!(await Doctor.exists({ _id: id }))) throw notFound('Doctor');
 
-    if (!Array.isArray(schedules)) {
-      return sendError(res, 'Schedules must be an array', 400);
-    }
-
-    // Upsert each day schedule
-    const operations = schedules.map((item) => ({
+  await DoctorAvailability.bulkWrite(
+    req.body.schedules.map((schedule) => ({
       updateOne: {
-        filter: { doctorId: id, dayOfWeek: item.dayOfWeek },
-        update: { $set: { ...item, doctorId: id } },
+        filter: { doctorId: id, dayOfWeek: schedule.dayOfWeek },
+        update: { $set: schedule },
         upsert: true,
       },
-    }));
+    }))
+  );
+  await recordAudit(req, {
+    action: 'DOCTOR_SCHEDULE_UPDATE',
+    resourceType: 'Doctor',
+    resourceId: id,
+    details: { days: req.body.schedules.map((schedule) => schedule.dayOfWeek) },
+  });
 
-    await DoctorAvailability.bulkWrite(operations);
-
-    const updatedSchedules = await DoctorAvailability.find({ doctorId: id }).sort({ dayOfWeek: 1 });
-    return sendSuccess(res, updatedSchedules, 'Doctor schedules updated successfully');
-  } catch (error) {
-    next(error);
-  }
+  const schedules = await DoctorAvailability.find({ doctorId: id }).sort({ dayOfWeek: 1 }).lean();
+  return sendSuccess(res, schedules, 'Schedule updated');
 };
 
-export const getDoctorSlots = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { date } = req.query;
-
-    if (!date) {
-      return sendError(res, 'Query parameter "date" (YYYY-MM-DD) is required', 400);
-    }
-
-    const slotsData = await getAvailableSlots(id, date);
-    return sendSuccess(res, slotsData);
-  } catch (error) {
-    next(error);
-  }
-};
+export const getDoctorSlots = async (req, res) =>
+  sendSuccess(res, await getAvailableSlots(req.params.id, req.query.date));

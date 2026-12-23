@@ -1,198 +1,132 @@
-import { Encounter } from '../models/Encounter.js';
+import { AI_SUMMARY_STATUS, APPOINTMENT_STATUS, ENCOUNTER_STATUS } from '../constants/index.js';
+import { withDoctor, withName } from '../constants/projections.js';
 import { Appointment } from '../models/Appointment.js';
+import { Encounter } from '../models/Encounter.js';
 import { generateEncounterSummary } from '../services/aiService.js';
-import { recordAuditEvent } from '../services/auditService.js';
-import { sendSuccess, sendError } from '../utils/response.js';
+import { recordAudit } from '../services/auditService.js';
+import { nextEncounterNumber } from '../services/sequenceService.js';
+import { AppError, notFound } from '../utils/AppError.js';
+import { sendSuccess } from '../utils/response.js';
 
-export const getEncounterByAppointment = async (req, res, next) => {
-  try {
-    const { appointmentId } = req.params;
+const auditEncounter = (req, action, encounter) =>
+  recordAudit(req, { action, resourceType: 'Encounter', resourceId: encounter._id });
 
-    let encounter = await Encounter.findOne({ appointmentId })
-      .populate('patientId')
-      .populate({ path: 'doctorId', populate: { path: 'userId', select: 'name' } })
-      .populate('finalizedBy', 'name');
+const findEncounter = async (id) => {
+  const encounter = await Encounter.findById(id);
+  if (!encounter) throw notFound('Encounter');
+  return encounter;
+};
 
-    if (!encounter) {
-      // Find appointment to initialize draft encounter
-      const appointment = await Appointment.findById(appointmentId);
-      if (!appointment) {
-        return sendError(res, 'Appointment not found', 404);
-      }
+const loadByAppointment = (appointmentId) =>
+  Encounter.findOne({ appointmentId })
+    .populate([{ path: 'patientId' }, withDoctor, withName('finalizedBy')])
+    .lean();
 
-      const count = await Encounter.countDocuments();
-      const encounterNumber = `ENC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(count + 1).padStart(3, '0')}`;
+/** Opens the chart for an appointment, starting a draft encounter on first use. */
+export const getEncounterByAppointment = async (req, res) => {
+  const { appointmentId } = req.params;
+  let encounter = await loadByAppointment(appointmentId);
 
-      encounter = await Encounter.create({
-        encounterNumber,
-        appointmentId: appointment._id,
+  if (!encounter) {
+    const appointment = await Appointment.findById(appointmentId).lean();
+    if (!appointment) throw notFound('Appointment');
+    if ([APPOINTMENT_STATUS.CANCELLED, APPOINTMENT_STATUS.NO_SHOW].includes(appointment.status)) {
+      throw new AppError(`This appointment is ${appointment.status}, so there is no visit to open.`, 409);
+    }
+
+    try {
+      await Encounter.create({
+        encounterNumber: await nextEncounterNumber(),
+        appointmentId,
         patientId: appointment.patientId,
         doctorId: appointment.doctorId,
-        status: 'draft',
-        chiefComplaint: appointment.reason || 'General Consultation',
+        chiefComplaint: appointment.reason || '',
       });
-
-      encounter = await Encounter.findById(encounter._id)
-        .populate('patientId')
-        .populate({ path: 'doctorId', populate: { path: 'userId', select: 'name' } });
+    } catch (error) {
+      if (error.code !== 11000) throw error; // opened twice at once: use the first one
     }
-
-    return sendSuccess(res, encounter);
-  } catch (error) {
-    next(error);
+    encounter = await loadByAppointment(appointmentId);
   }
+
+  await auditEncounter(req, 'ENCOUNTER_OPEN', encounter);
+  return sendSuccess(res, encounter);
 };
 
-export const saveEncounterDraft = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { vitals, chiefComplaint, symptoms, soapNotes, diagnoses, followUpPlan } = req.body;
+export const saveEncounterDraft = async (req, res) => {
+  const { amendmentReason, ...changes } = req.body;
+  const encounter = await findEncounter(req.params.id);
 
-    const encounter = await Encounter.findById(id);
-    if (!encounter) {
-      return sendError(res, 'Encounter not found', 404);
+  if (encounter.status !== ENCOUNTER_STATUS.DRAFT) {
+    if (!amendmentReason) {
+      throw new AppError('This visit is signed. Give a reason to amend it.', 403);
     }
-
-    // Protection: do not allow silent edits if already finalized
-    if (encounter.status === 'finalized' && !req.body.amendmentReason) {
-      return sendError(
-        res,
-        'This clinical encounter has already been finalized and signed. To amend, provide an amendmentReason.',
-        403
-      );
-    }
-
-    if (vitals) encounter.vitals = vitals;
-    if (chiefComplaint) encounter.chiefComplaint = chiefComplaint;
-    if (symptoms) encounter.symptoms = symptoms;
-    if (soapNotes) encounter.soapNotes = soapNotes;
-    if (diagnoses) encounter.diagnoses = diagnoses;
-    if (followUpPlan) encounter.followUpPlan = followUpPlan;
-
-    if (encounter.status === 'finalized' && req.body.amendmentReason) {
-      encounter.status = 'amended';
-      encounter.amendmentReason = req.body.amendmentReason;
-    }
-
-    await encounter.save();
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: encounter.status === 'amended' ? 'ENCOUNTER_AMENDED' : 'ENCOUNTER_DRAFT_SAVE',
-      resourceType: 'Encounter',
-      resourceId: encounter._id,
-      outcome: 'success',
-      req,
-    });
-
-    return sendSuccess(res, encounter, 'Encounter draft saved');
-  } catch (error) {
-    next(error);
+    encounter.status = ENCOUNTER_STATUS.AMENDED;
+    encounter.amendmentReason = amendmentReason;
   }
+
+  encounter.set(changes);
+  await encounter.save();
+
+  const isAmendment = encounter.status === ENCOUNTER_STATUS.AMENDED;
+  await auditEncounter(req, isAmendment ? 'ENCOUNTER_AMENDED' : 'ENCOUNTER_DRAFT_SAVE', encounter);
+  return sendSuccess(res, encounter, isAmendment ? 'Amendment saved' : 'Draft saved');
 };
 
-export const finalizeEncounter = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-
-    const encounter = await Encounter.findById(id);
-    if (!encounter) {
-      return sendError(res, 'Encounter not found', 404);
-    }
-
-    encounter.status = 'finalized';
-    encounter.finalizedAt = new Date();
-    encounter.finalizedBy = req.user.userId;
-
-    await encounter.save();
-
-    // Also mark associated appointment as completed
-    await Appointment.findByIdAndUpdate(encounter.appointmentId, {
-      status: 'completed',
-      completedTime: new Date(),
-    });
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'ENCOUNTER_FINALIZED_AND_SIGNED',
-      resourceType: 'Encounter',
-      resourceId: encounter._id,
-      outcome: 'success',
-      req,
-    });
-
-    return sendSuccess(res, encounter, 'Encounter officially finalized and signed.');
-  } catch (error) {
-    next(error);
+export const finalizeEncounter = async (req, res) => {
+  const encounter = await Encounter.findOneAndUpdate(
+    { _id: req.params.id, status: { $ne: ENCOUNTER_STATUS.FINALIZED } },
+    {
+      $set: {
+        status: ENCOUNTER_STATUS.FINALIZED,
+        finalizedAt: new Date(),
+        finalizedBy: req.user.userId,
+      },
+    },
+    { returnDocument: 'after' }
+  );
+  if (!encounter) {
+    await findEncounter(req.params.id);
+    throw new AppError('This visit has already been signed.', 409);
   }
+
+  await Appointment.updateOne(
+    { _id: encounter.appointmentId, status: { $ne: APPOINTMENT_STATUS.COMPLETED } },
+    { status: APPOINTMENT_STATUS.COMPLETED, completedTime: new Date() }
+  );
+  await auditEncounter(req, 'ENCOUNTER_FINALIZED_AND_SIGNED', encounter);
+  return sendSuccess(res, encounter, 'Visit signed and completed');
 };
 
-export const requestAISummary = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const encounter = await Encounter.findById(id);
-    if (!encounter) {
-      return sendError(res, 'Encounter not found', 404);
-    }
-
-    const aiResult = await generateEncounterSummary({
-      chiefComplaint: encounter.chiefComplaint,
-      symptoms: encounter.symptoms,
-      soapNotes: encounter.soapNotes,
-      diagnoses: encounter.diagnoses,
-      vitals: encounter.vitals,
-      followUpPlan: encounter.followUpPlan,
-    });
-
-    encounter.aiSummary = {
-      generatedText: aiResult.summary,
-      status: 'unapproved_draft',
-    };
-
-    await encounter.save();
-
-    return sendSuccess(res, encounter.aiSummary, 'AI clinical summary generated for review');
-  } catch (error) {
-    next(error);
+export const requestAISummary = async (req, res) => {
+  const encounter = await findEncounter(req.params.id);
+  if (encounter.status === ENCOUNTER_STATUS.FINALIZED) {
+    throw new AppError('This visit is signed, so its summary can no longer be regenerated.', 409);
   }
+
+  encounter.aiSummary = {
+    generatedText: await generateEncounterSummary(encounter.toObject()),
+    status: AI_SUMMARY_STATUS.DRAFT,
+  };
+  await encounter.save();
+
+  await auditEncounter(req, 'AI_SUMMARY_GENERATED', encounter);
+  return sendSuccess(res, encounter.aiSummary, 'Summary drafted for your review');
 };
 
-export const approveAISummary = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { approvedText } = req.body;
-
-    const encounter = await Encounter.findById(id);
-    if (!encounter) {
-      return sendError(res, 'Encounter not found', 404);
-    }
-
-    encounter.aiSummary = {
-      generatedText: approvedText || encounter.aiSummary.generatedText,
-      status: 'approved_by_clinician',
-      approvedAt: new Date(),
-      approvedBy: req.user.userId,
-    };
-
-    await encounter.save();
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'AI_SUMMARY_APPROVED',
-      resourceType: 'Encounter',
-      resourceId: encounter._id,
-      outcome: 'success',
-      req,
-    });
-
-    return sendSuccess(res, encounter.aiSummary, 'AI summary approved by clinician');
-  } catch (error) {
-    next(error);
+export const approveAISummary = async (req, res) => {
+  const encounter = await findEncounter(req.params.id);
+  if (encounter.aiSummary?.status !== AI_SUMMARY_STATUS.DRAFT) {
+    throw new AppError('There is no draft summary waiting for approval.', 409);
   }
+
+  encounter.aiSummary = {
+    generatedText: req.body.approvedText || encounter.aiSummary.generatedText,
+    status: AI_SUMMARY_STATUS.APPROVED,
+    approvedAt: new Date(),
+    approvedBy: req.user.userId,
+  };
+  await encounter.save();
+
+  await auditEncounter(req, 'AI_SUMMARY_APPROVED', encounter);
+  return sendSuccess(res, encounter.aiSummary, 'Summary approved');
 };

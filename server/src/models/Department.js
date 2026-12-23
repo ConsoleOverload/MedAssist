@@ -21,16 +21,15 @@ const departmentSchema = new mongoose.Schema(
     },
     icon: {
       type: String,
-      default: 'HeartPulse',
+      default: 'local_hospital',
     },
     color: {
       type: String,
-      default: '#0D9488',
+      default: '#006398',
     },
     isActive: {
       type: Boolean,
       default: true,
-      index: true,
     },
   },
   {

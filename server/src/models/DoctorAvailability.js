@@ -6,7 +6,6 @@ const doctorAvailabilitySchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Doctor',
       required: true,
-      index: true,
     },
     dayOfWeek: {
       type: Number,

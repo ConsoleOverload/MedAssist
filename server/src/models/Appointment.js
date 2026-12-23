@@ -1,4 +1,9 @@
 import mongoose from 'mongoose';
+import {
+  ACTIVE_APPOINTMENT_STATUSES,
+  APPOINTMENT_STATUS,
+  APPOINTMENT_STATUSES,
+} from '../constants/index.js';
 
 const appointmentSchema = new mongoose.Schema(
   {
@@ -7,33 +12,29 @@ const appointmentSchema = new mongoose.Schema(
       required: true,
       unique: true,
       uppercase: true,
-      index: true,
     },
     patientId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Patient',
       required: [true, 'Patient is required'],
-      index: true,
     },
     doctorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Doctor',
       required: [true, 'Doctor is required'],
-      index: true,
     },
     departmentId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Department',
-      index: true,
     },
     serviceId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'ClinicService',
     },
+    // Calendar day, stored as midnight UTC (see utils/clinicTime.js).
     appointmentDate: {
       type: Date,
       required: [true, 'Appointment date is required'],
-      index: true,
     },
     startTime: {
       type: String,
@@ -45,9 +46,8 @@ const appointmentSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['booked', 'arrived', 'in-consultation', 'completed', 'cancelled', 'no-show'],
-      default: 'booked',
-      index: true,
+      enum: APPOINTMENT_STATUSES,
+      default: APPOINTMENT_STATUS.BOOKED,
     },
     queueNumber: {
       type: Number,
@@ -87,10 +87,18 @@ const appointmentSchema = new mongoose.Schema(
   }
 );
 
-// Compound index for slot conflict prevention
+// The database itself refuses two active appointments for the same doctor, day and time, which
+// closes the race between checking a slot and booking it. Requires MongoDB 6.0 or newer.
 appointmentSchema.index(
-  { doctorId: 1, appointmentDate: 1, startTime: 1, status: 1 },
-  { name: 'doctor_schedule_conflict_idx' }
+  { doctorId: 1, appointmentDate: 1, startTime: 1 },
+  {
+    name: 'unique_active_doctor_slot',
+    unique: true,
+    partialFilterExpression: { status: { $in: [...ACTIVE_APPOINTMENT_STATUSES] } },
+  }
 );
+appointmentSchema.index({ appointmentDate: 1, status: 1 });
+appointmentSchema.index({ doctorId: 1, appointmentDate: 1, status: 1 });
+appointmentSchema.index({ patientId: 1, appointmentDate: -1 });
 
 export const Appointment = mongoose.model('Appointment', appointmentSchema);

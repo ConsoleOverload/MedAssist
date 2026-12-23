@@ -1,103 +1,70 @@
-import path from 'path';
 import fs from 'fs';
+import path from 'path';
 import { fileURLToPath } from 'url';
-import express from 'express';
-import cors from 'cors';
-import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import express from 'express';
+import helmet from 'helmet';
 import { ENV } from './config/env.js';
-import { requestLogger } from './middleware/requestLogger.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { requestLogger } from './middleware/requestLogger.js';
 import apiRouter from './routes/apiRouter.js';
+import { sendError } from './utils/response.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const CLIENT_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+
+const isAllowedOrigin = (origin) =>
+  !origin || ENV.CORS_ORIGINS.includes(origin) || (!ENV.isProduction && LOCAL_ORIGIN.test(origin));
 
 export const createApp = () => {
   const app = express();
+  app.set('trust proxy', ENV.TRUST_PROXY); // needed for correct client IPs in the audit trail
+  app.set('query parser', 'simple'); // plain strings only, so ?field[$ne]=x cannot reach MongoDB
 
-  // Security Headers
   app.use(
     helmet({
-      contentSecurityPolicy: false, // relaxed for local development UI proxying
       crossOriginResourcePolicy: { policy: 'cross-origin' },
+      contentSecurityPolicy: {
+        directives: {
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+          imgSrc: ["'self'", 'data:', 'https:'],
+          upgradeInsecureRequests: null,
+        },
+      },
     })
   );
-
-  // CORS Configuration
   app.use(
     cors({
-      origin: (origin, callback) => {
-        if (!origin) return callback(null, true);
-        if (
-          origin === ENV.CORS_ORIGIN ||
-          origin === 'http://localhost:3000' ||
-          origin === 'http://127.0.0.1:3000' ||
-          origin.endsWith('.vercel.app') ||
-          /^https?:\/\/localhost(:\d+)?$/.test(origin)
-        ) {
-          return callback(null, true);
-        }
-        return callback(null, true);
-      },
+      origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
       credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization', 'x-request-id'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+      allowedHeaders: ['Content-Type', 'Authorization'],
     })
   );
-
-  // Request Parsers
-  app.use(express.json({ limit: '10mb' }));
-  app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+  app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
-
-  // Logging & Tracing
   app.use(requestLogger);
 
-  // Normalize duplicate or multiple consecutive slashes in URL path (e.g., //auth/register -> /auth/register)
-  app.use((req, res, next) => {
-    if (req.url && req.url.includes('//')) {
-      req.url = req.url.replace(/\/+/g, '/');
-    }
+  // Responses contain health records and must not be kept by browsers or proxies.
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
     next();
   });
-
-  // Root & Health
-  app.get('/', (req, res) => {
-    res.json({
-      name: 'MedAssist API',
-      status: 'operational',
-      documentation: '/api/v1/health',
-    });
-  });
-
-  // Mount API (versioned and root fallbacks)
   app.use('/api/v1', apiRouter);
   app.use('/api', apiRouter);
-  app.use('/', apiRouter);
+  app.use('/api', (req, res) => sendError(res, 'This API address does not exist.', 404));
 
-  // Serve static production build of client SPA
-  if (ENV.NODE_ENV === 'production') {
-    const clientDistPath = path.resolve(__dirname, '../../client/dist');
-    if (fs.existsSync(clientDistPath)) {
-      app.use(express.static(clientDistPath));
-      app.get('*', (req, res, next) => {
-        if (req.path.startsWith('/api')) return next();
-        res.sendFile(path.join(clientDistPath, 'index.html'));
-      });
-    }
+  // In a single-server deployment, everything outside /api belongs to the React app.
+  if (ENV.isProduction && fs.existsSync(CLIENT_DIST)) {
+    app.use(express.static(CLIENT_DIST));
+    app.get('*', (req, res) => res.sendFile(path.join(CLIENT_DIST, 'index.html')));
+  } else {
+    app.get('/', (req, res) => res.json({ name: 'MedAssist API', health: '/api/v1/health' }));
   }
 
-  // 404 Handler
-  app.use((req, res) => {
-    res.status(404).json({
-      success: false,
-      error: `Resource not found at ${req.method} ${req.originalUrl}`,
-    });
-  });
-
-  // Centralized Error Handler
+  app.use((req, res) => sendError(res, 'Not found', 404));
   app.use(errorHandler);
-
   return app;
 };

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { PRESCRIPTION_STATUSES } from '../constants/index.js';
 
 const prescriptionSchema = new mongoose.Schema(
   {
@@ -7,7 +8,6 @@ const prescriptionSchema = new mongoose.Schema(
       required: true,
       unique: true,
       uppercase: true,
-      index: true,
     },
     encounterId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -19,13 +19,11 @@ const prescriptionSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Patient',
       required: true,
-      index: true,
     },
     doctorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Doctor',
       required: true,
-      index: true,
     },
     medications: [
       {
@@ -46,7 +44,7 @@ const prescriptionSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
-    // Feature B: AI Plain-Language Explanation for Patients
+    // Plain-language guide shown to the patient
     plainLanguageExplanation: {
       text: { type: String, default: '' },
       generatedAt: { type: Date },
@@ -58,9 +56,8 @@ const prescriptionSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['active', 'completed', 'discontinued'],
+      enum: PRESCRIPTION_STATUSES,
       default: 'active',
-      index: true,
     },
     issuedDate: {
       type: Date,
@@ -71,5 +68,9 @@ const prescriptionSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+prescriptionSchema.index({ patientId: 1, createdAt: -1 });
+prescriptionSchema.index({ patientId: 1, status: 1 });
+prescriptionSchema.index({ doctorId: 1, createdAt: -1 });
 
 export const Prescription = mongoose.model('Prescription', prescriptionSchema);

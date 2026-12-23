@@ -1,12 +1,11 @@
 import mongoose from 'mongoose';
+import { BLOOD_GROUPS, GENDERS } from '../constants/index.js';
 
 const patientSchema = new mongoose.Schema(
   {
     userId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      sparse: true,
-      index: true,
     },
     mrn: {
       type: String,
@@ -14,7 +13,6 @@ const patientSchema = new mongoose.Schema(
       unique: true,
       uppercase: true,
       trim: true,
-      index: true,
     },
     firstName: {
       type: String,
@@ -32,7 +30,7 @@ const patientSchema = new mongoose.Schema(
     },
     gender: {
       type: String,
-      enum: ['male', 'female', 'other'],
+      enum: GENDERS,
       required: true,
     },
     phone: {
@@ -45,7 +43,6 @@ const patientSchema = new mongoose.Schema(
       type: String,
       lowercase: true,
       trim: true,
-      index: true,
     },
     address: {
       street: { type: String, default: '' },
@@ -56,7 +53,7 @@ const patientSchema = new mongoose.Schema(
     },
     bloodGroup: {
       type: String,
-      enum: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'],
+      enum: BLOOD_GROUPS,
       default: 'Unknown',
     },
     allergies: [
@@ -87,7 +84,6 @@ const patientSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
-      index: true,
     },
   },
   {
@@ -96,6 +92,10 @@ const patientSchema = new mongoose.Schema(
     toObject: { virtuals: true },
   }
 );
+
+patientSchema.index({ userId: 1 }, { sparse: true });
+patientSchema.index({ isActive: 1, createdAt: -1 });
+patientSchema.index({ lastName: 1, firstName: 1 });
 
 patientSchema.virtual('fullName').get(function () {
   return `${this.firstName} ${this.lastName}`;

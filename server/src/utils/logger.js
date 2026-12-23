@@ -1,29 +1,26 @@
-const REDACTED_KEYS = ['password', 'token', 'refreshtoken', 'secret', 'authorization', 'cookie'];
+// Never pass request bodies, query strings, names or raw error messages here: they can hold PHI.
+const REDACTED_KEYS = ['password', 'token', 'secret', 'authorization', 'cookie'];
 
-function sanitizeMeta(obj) {
-  if (!obj || typeof obj !== 'object') return obj;
-  if (Array.isArray(obj)) return obj.map(sanitizeMeta);
-  const copy = {};
-  for (const [key, value] of Object.entries(obj)) {
-    if (REDACTED_KEYS.some((k) => key.toLowerCase().includes(k))) {
-      copy[key] = '[REDACTED]';
-    } else if (typeof value === 'object') {
-      copy[key] = sanitizeMeta(value);
-    } else {
-      copy[key] = value;
-    }
-  }
-  return copy;
-}
+const sanitize = (value) => {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(sanitize);
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [
+      key,
+      REDACTED_KEYS.some((word) => key.toLowerCase().includes(word)) ? '[REDACTED]' : sanitize(item),
+    ])
+  );
+};
+
+const write = (method, level) => (message, meta) => {
+  if (process.env.NODE_ENV === 'test') return;
+  const line = `[${level}] ${new Date().toISOString()} - ${message}`;
+  if (meta) console[method](line, sanitize(meta));
+  else console[method](line);
+};
 
 export const logger = {
-  info: (msg, meta) => {
-    console.log(`[INFO] ${new Date().toISOString()} - ${msg}`, meta ? sanitizeMeta(meta) : '');
-  },
-  warn: (msg, meta) => {
-    console.warn(`[WARN] ${new Date().toISOString()} - ${msg}`, meta ? sanitizeMeta(meta) : '');
-  },
-  error: (msg, meta) => {
-    console.error(`[ERROR] ${new Date().toISOString()} - ${msg}`, meta ? sanitizeMeta(meta) : '');
-  },
+  info: write('log', 'INFO'),
+  warn: write('warn', 'WARN'),
+  error: write('error', 'ERROR'),
 };

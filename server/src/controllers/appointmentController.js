@@ -1,273 +1,219 @@
+import { APPOINTMENT_STATUS, APPOINTMENT_TRANSITIONS, ROLES } from '../constants/index.js';
+import { PATIENT_CLINICAL, withDoctor, withPatient } from '../constants/projections.js';
 import { Appointment } from '../models/Appointment.js';
 import { Doctor } from '../models/Doctor.js';
 import { Patient } from '../models/Patient.js';
-import { validateSlotAvailability, getDayDateRange } from '../services/schedulingService.js';
-import { createNotification } from '../services/notificationService.js';
-import { recordAuditEvent } from '../services/auditService.js';
-import { sendSuccess, sendError } from '../utils/response.js';
+import { recordAudit } from '../services/auditService.js';
+import { notify } from '../services/notificationService.js';
+import {
+  findNextFreeSlot,
+  findWalkInTime,
+  validateSlotAvailability,
+} from '../services/schedulingService.js';
+import { nextAppointmentNumber, nextQueueToken } from '../services/sequenceService.js';
+import { AppError, notFound } from '../utils/AppError.js';
+import { clinicDay, dateOnlyRange, toDateOnly } from '../utils/clinicTime.js';
+import { paginate } from '../utils/query.js';
+import { sendSuccess } from '../utils/response.js';
 
-export const listAppointments = async (req, res, next) => {
-  try {
-    const { doctorId, patientId, date, status, page = 1, limit = 50 } = req.query;
-    const query = {};
+const { ARRIVED, BOOKED, CANCELLED, COMPLETED, IN_CONSULTATION } = APPOINTMENT_STATUS;
+const MAX_WALK_IN_ATTEMPTS = 5;
 
-    // Patient can only see their own appointments
-    if (req.user.role === 'patient') {
-      if (!req.user.patientId) {
-        return sendSuccess(res, [], 'No appointments found', 200, { page: 1, limit: 50, total: 0 });
-      }
-      query.patientId = req.user.patientId;
-    } else {
-      if (patientId) query.patientId = patientId;
-    }
+const isSlotCollision = (error) => error.code === 11000 && 'startTime' in (error.keyPattern || {});
 
-    // Doctor can default to seeing their own appointments if specified
-    if (req.user.role === 'doctor' && req.user.doctorId && !doctorId) {
-      query.doctorId = req.user.doctorId;
-    } else if (doctorId) {
-      query.doctorId = doctorId;
-    }
+export const listAppointments = async (req, res) => {
+  const { doctorId, patientId, date, status, page, limit } = req.query;
+  const { role } = req.user;
+  const filter = {};
 
-    if (status) {
-      query.status = status;
-    }
-
-    if (date) {
-      const { startOfDay, endOfDay } = getDayDateRange(date);
-      query.appointmentDate = { $gte: startOfDay, $lte: endOfDay };
-    }
-
-    const pageNum = parseInt(page, 10);
-    const limitNum = parseInt(limit, 10);
-    const skip = (pageNum - 1) * limitNum;
-
-    const [appointments, total] = await Promise.all([
-      Appointment.find(query)
-        .populate('patientId', 'firstName lastName mrn phone email dateOfBirth gender')
-        .populate({
-          path: 'doctorId',
-          populate: [
-            { path: 'userId', select: 'name email phone avatar' },
-            { path: 'departmentId', select: 'name code color' },
-          ],
-        })
-        .populate('serviceId', 'name fee durationMinutes')
-        .sort({ appointmentDate: -1, startTime: 1 })
-        .skip(skip)
-        .limit(limitNum),
-      Appointment.countDocuments(query),
-    ]);
-
-    return sendSuccess(res, appointments, 'Appointments retrieved', 200, {
-      page: pageNum,
-      limit: limitNum,
-      total,
-      pages: Math.ceil(total / limitNum),
-    });
-  } catch (error) {
-    next(error);
+  if (role === ROLES.PATIENT) {
+    if (!req.user.patientId) return sendSuccess(res, []);
+    filter.patientId = req.user.patientId;
+  } else if (patientId) {
+    filter.patientId = patientId;
   }
+
+  if (doctorId) filter.doctorId = doctorId;
+  else if (role === ROLES.DOCTOR && req.user.doctorId) filter.doctorId = req.user.doctorId;
+
+  if (status) filter.status = status;
+  if (date) filter.appointmentDate = dateOnlyRange(date);
+
+  const { items, meta } = await paginate(Appointment, filter, {
+    page,
+    limit,
+    sort: { appointmentDate: -1, startTime: 1 },
+    populate: [
+      withPatient(role === ROLES.RECEPTIONIST ? undefined : PATIENT_CLINICAL),
+      withDoctor,
+      { path: 'serviceId', select: 'name fee durationMinutes' },
+    ],
+  });
+  return sendSuccess(res, items, 'Appointments retrieved', 200, meta);
 };
 
-export const bookAppointment = async (req, res, next) => {
-  try {
-    const { doctorId, patientId, appointmentDate, startTime, serviceId, departmentId, reason, notes } = req.body;
+export const getWaitingQueue = async (req, res) => {
+  const filter = { appointmentDate: dateOnlyRange(), status: { $in: [ARRIVED, IN_CONSULTATION] } };
+  const doctorId = req.query.doctorId || (req.user.role === ROLES.DOCTOR && req.user.doctorId);
+  if (doctorId) filter.doctorId = doctorId;
 
-    // Determine target patient
-    let targetPatientId = patientId;
-    if (req.user.role === 'patient') {
-      targetPatientId = req.user.patientId;
-    }
+  const queue = await Appointment.find(filter)
+    .populate([withPatient(PATIENT_CLINICAL), withDoctor])
+    .sort({ queueNumber: 1, checkInTime: 1 })
+    .limit(200)
+    .lean();
+  return sendSuccess(res, queue);
+};
 
-    if (!doctorId || !targetPatientId || !appointmentDate) {
-      return sendError(res, 'Doctor, patient, and appointment date are required.', 400);
-    }
+export const bookAppointment = async (req, res) => {
+  const { doctorId, startTime, serviceId, departmentId, reason, notes, status } = req.body;
+  const isPatient = req.user.role === ROLES.PATIENT;
+  const isWalkIn = status === ARRIVED;
 
-    let appointmentStartTime = startTime || '09:00';
-    let appointmentEndTime = '09:30';
+  if (isPatient && isWalkIn) throw new AppError('Please check in at the front desk.', 403);
+  const patientId = isPatient ? req.user.patientId : req.body.patientId;
+  if (!patientId) throw new AppError('Choose a patient.', 422);
 
+  const [doctor, patient] = await Promise.all([
+    Doctor.findOne({ _id: doctorId, isActive: true }).populate('userId', 'name').lean(),
+    Patient.findOne({ _id: patientId, isActive: true }).select('userId firstName lastName').lean(),
+  ]);
+  if (!doctor) throw notFound('Doctor');
+  if (!patient) throw notFound('Patient');
+
+  // A walk-in is by definition here today.
+  const day = isWalkIn ? clinicDay() : req.body.appointmentDate;
+  const appointmentDate = toDateOnly(day);
+
+  const pickSlot = async () => {
+    if (isWalkIn) return findWalkInTime(doctorId, day);
+    if (startTime) return validateSlotAvailability(doctorId, day, startTime);
+    const slot = await findNextFreeSlot(doctorId, day);
+    if (!slot) throw new AppError('No free slots are left on this day. Please choose another date.', 409);
+    return slot;
+  };
+
+  const details = {
+    appointmentNumber: await nextAppointmentNumber(day),
+    patientId,
+    doctorId,
+    departmentId: departmentId || doctor.departmentId,
+    serviceId,
+    appointmentDate,
+    reason: reason || 'Consultation',
+    notes,
+    status: isWalkIn ? ARRIVED : BOOKED,
+    checkInTime: isWalkIn ? new Date() : undefined,
+    queueNumber: isWalkIn ? await nextQueueToken(doctorId, appointmentDate) : null,
+    bookedBy: req.user.userId,
+  };
+
+  let appointment;
+  for (let attempt = 1; !appointment; attempt += 1) {
+    const slot = await pickSlot();
     try {
-      const { endTime } = await validateSlotAvailability(doctorId, appointmentDate, appointmentStartTime);
-      appointmentEndTime = endTime;
-    } catch (slotErr) {
-      // If walk-in check-in or no slot selected, dynamically pick the next available working slot
-      if (req.body.status === 'arrived' || !startTime) {
-        const { startOfDay, endOfDay } = getDayDateRange(appointmentDate);
-        const existingAppts = await Appointment.find({
-          doctorId,
-          appointmentDate: { $gte: startOfDay, $lte: endOfDay },
-          status: { $in: ['booked', 'arrived', 'in-consultation'] },
-        }).select('startTime');
-
-        const booked = new Set(existingAppts.map((a) => a.startTime));
-        const candidateSlots = [
-          '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
-          '12:00', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'
-        ];
-        const nextFree = candidateSlots.find((s) => !booked.has(s)) || '18:00';
-        appointmentStartTime = nextFree;
-        appointmentEndTime = `${parseInt(nextFree.split(':')[0], 10)}:45`;
-      } else {
-        throw slotErr;
-      }
-    }
-
-    const doctor = await Doctor.findById(doctorId).populate('userId', 'name');
-    const patient = await Patient.findById(targetPatientId);
-
-    if (!doctor || !patient) {
-      return sendError(res, 'Doctor or Patient record not found.', 404);
-    }
-
-    // Generate appointment number
-    const dateFormatted = new Date(appointmentDate).toISOString().slice(0, 10).replace(/-/g, '');
-    const countToday = await Appointment.countDocuments({
-      appointmentDate: {
-        $gte: new Date(new Date(appointmentDate).setHours(0, 0, 0, 0)),
-        $lte: new Date(new Date(appointmentDate).setHours(23, 59, 59, 999)),
-      },
-    });
-    const appointmentNumber = `APT-${dateFormatted}-${String(countToday + 1).padStart(3, '0')}`;
-
-    const appointment = await Appointment.create({
-      appointmentNumber,
-      patientId: targetPatientId,
-      doctorId,
-      departmentId: departmentId || doctor.departmentId,
-      serviceId,
-      appointmentDate: new Date(appointmentDate),
-      startTime: appointmentStartTime,
-      endTime: appointmentEndTime,
-      reason: reason || 'Consultation',
-      status: req.body.status === 'arrived' ? 'arrived' : 'booked',
-      checkInTime: req.body.status === 'arrived' ? new Date() : undefined,
-      bookedBy: req.user.userId,
-    });
-
-    // Notify Doctor
-    if (doctor.userId?._id) {
-      await createNotification({
-        userId: doctor.userId._id,
-        title: 'New Appointment Booked',
-        message: `Patient ${patient.fullName} booked an appointment for ${new Date(appointmentDate).toLocaleDateString()} at ${startTime}.`,
-        type: 'appointment',
-        link: '/doctor/dashboard',
+      appointment = await Appointment.create({
+        ...details,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
       });
+    } catch (error) {
+      // Someone took this slot first. A walk-in can move to the next one; a booking cannot.
+      const canRetry = isWalkIn && isSlotCollision(error) && attempt < MAX_WALK_IN_ATTEMPTS;
+      if (!canRetry) throw error;
     }
+  }
 
-    // Notify Patient if user account exists
-    if (patient.userId) {
-      await createNotification({
-        userId: patient.userId,
-        title: 'Appointment Confirmed',
-        message: `Your appointment with Dr. ${doctor.userId?.name} is confirmed for ${new Date(appointmentDate).toLocaleDateString()} at ${startTime}.`,
-        type: 'appointment',
-        link: '/patient/appointments',
-      });
-    }
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'APPOINTMENT_BOOK',
+  const when = `${day} at ${appointment.startTime}`;
+  await Promise.all([
+    notify({
+      userId: doctor.userId?._id,
+      title: isWalkIn ? 'Patient waiting' : 'New appointment booked',
+      message: isWalkIn
+        ? `${patient.firstName} ${patient.lastName} has checked in (token ${appointment.queueNumber}).`
+        : `${patient.firstName} ${patient.lastName} is booked for ${when}.`,
+      type: 'appointment',
+      link: isWalkIn ? '/doctor/queue' : '/doctor/dashboard',
+    }),
+    notify({
+      userId: patient.userId,
+      title: isWalkIn ? 'You are checked in' : 'Appointment confirmed',
+      message: isWalkIn
+        ? `Your token is ${appointment.queueNumber}.`
+        : `Your appointment with ${doctor.userId?.name || 'your doctor'} is confirmed for ${when}.`,
+      type: 'appointment',
+      link: '/patient/appointments',
+    }),
+    recordAudit(req, {
+      action: isWalkIn ? 'APPOINTMENT_WALK_IN' : 'APPOINTMENT_BOOK',
       resourceType: 'Appointment',
       resourceId: appointment._id,
-      outcome: 'success',
-      details: { appointmentNumber, doctor: doctor.userId?.name, patient: patient.fullName },
-      req,
-    });
+      details: { appointmentNumber: appointment.appointmentNumber },
+    }),
+  ]);
 
-    return sendSuccess(res, appointment, 'Appointment booked successfully', 201);
-  } catch (error) {
-    next(error);
-  }
+  return sendSuccess(res, appointment, 'Appointment booked successfully', 201);
 };
 
-export const updateAppointmentStatus = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { status, cancellationReason } = req.body;
+export const updateAppointmentStatus = async (req, res) => {
+  const { status, cancellationReason } = req.body;
+  const isPatient = req.user.role === ROLES.PATIENT;
 
-    const appointment = await Appointment.findById(id)
-      .populate('patientId')
-      .populate({ path: 'doctorId', populate: { path: 'userId' } });
+  const filter = { _id: req.params.id };
+  if (isPatient) filter.patientId = req.user.patientId ?? null;
 
-    if (!appointment) {
-      return sendError(res, 'Appointment not found', 404);
-    }
+  const appointment = await Appointment.findOne(filter).populate([withPatient(PATIENT_CLINICAL), withDoctor]);
+  if (!appointment) throw notFound('Appointment');
 
-    const previousStatus = appointment.status;
+  const previousStatus = appointment.status;
+  if (isPatient && (status !== CANCELLED || previousStatus !== BOOKED)) {
+    throw new AppError('You can only cancel an upcoming appointment. Please contact the clinic.', 403);
+  }
+  if (previousStatus === status) {
+    return sendSuccess(res, appointment, `Appointment is already ${status}`);
+  }
+  if (!APPOINTMENT_TRANSITIONS[previousStatus].includes(status)) {
+    throw new AppError(`An appointment that is ${previousStatus} cannot be changed to ${status}.`, 409);
+  }
 
-    // Transition Logic & Auditing
-    if (status === 'arrived') {
-      // Calculate today's queue number
-      const { startOfDay, endOfDay } = getDayDateRange(appointment.appointmentDate);
-      const queueCount = await Appointment.countDocuments({
-        appointmentDate: { $gte: startOfDay, $lte: endOfDay },
-        doctorId: appointment.doctorId._id,
-        queueNumber: { $ne: null },
-      });
-      appointment.queueNumber = queueCount + 1;
-      appointment.checkInTime = new Date();
-      appointment.status = 'arrived';
-    } else if (status === 'in-consultation') {
-      appointment.consultationStartTime = new Date();
-      appointment.status = 'in-consultation';
-    } else if (status === 'completed') {
-      appointment.completedTime = new Date();
-      appointment.status = 'completed';
-    } else if (status === 'cancelled') {
-      appointment.cancelledTime = new Date();
-      appointment.cancellationReason = cancellationReason || 'Cancelled by clinic';
-      appointment.status = 'cancelled';
-    } else {
-      appointment.status = status;
-    }
+  const changes = { status };
+  if (status === ARRIVED) {
+    changes.checkInTime = new Date();
+    changes.queueNumber =
+      appointment.queueNumber ?? (await nextQueueToken(appointment.doctorId._id, appointment.appointmentDate));
+  } else if (status === IN_CONSULTATION) {
+    changes.consultationStartTime = new Date();
+  } else if (status === COMPLETED) {
+    changes.completedTime = new Date();
+  } else if (status === CANCELLED) {
+    changes.cancelledTime = new Date();
+    changes.cancellationReason =
+      cancellationReason || (isPatient ? 'Cancelled by patient' : 'Cancelled by clinic');
+  }
 
-    await appointment.save();
+  const updated = await Appointment.findOneAndUpdate(
+    { _id: appointment._id, status: previousStatus },
+    { $set: changes },
+    { returnDocument: 'after' }
+  ).populate([withPatient(PATIENT_CLINICAL), withDoctor]);
+  if (!updated) {
+    throw new AppError('Someone else has just updated this appointment. Please refresh.', 409);
+  }
 
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'APPOINTMENT_STATUS_CHANGE',
-      resourceType: 'Appointment',
-      resourceId: appointment._id,
-      outcome: 'success',
-      details: { previousStatus, newStatus: appointment.status },
-      req,
+  if (isPatient) {
+    await notify({
+      userId: updated.doctorId?.userId?._id,
+      title: 'Appointment cancelled',
+      message: `Appointment ${updated.appointmentNumber} was cancelled by the patient.`,
+      type: 'appointment',
+      link: '/doctor/dashboard',
     });
-
-    return sendSuccess(res, appointment, `Appointment status updated to ${appointment.status}`);
-  } catch (error) {
-    next(error);
   }
-};
-
-export const getWaitingQueue = async (req, res, next) => {
-  try {
-    const { doctorId } = req.query;
-    const { startOfDay, endOfDay } = getDayDateRange(new Date());
-
-    const query = {
-      appointmentDate: { $gte: startOfDay, $lte: endOfDay },
-      status: { $in: ['arrived', 'in-consultation'] },
-    };
-
-    if (doctorId) {
-      query.doctorId = doctorId;
-    } else if (req.user.role === 'doctor' && req.user.doctorId) {
-      query.doctorId = req.user.doctorId;
-    }
-
-    const queue = await Appointment.find(query)
-      .populate('patientId', 'firstName lastName mrn phone bloodGroup dateOfBirth')
-      .populate({ path: 'doctorId', populate: { path: 'userId', select: 'name' } })
-      .sort({ queueNumber: 1, checkInTime: 1 });
-
-    return sendSuccess(res, queue);
-  } catch (error) {
-    next(error);
-  }
+  await recordAudit(req, {
+    action: 'APPOINTMENT_STATUS_CHANGE',
+    resourceType: 'Appointment',
+    resourceId: updated._id,
+    details: { previousStatus, newStatus: status },
+  });
+  return sendSuccess(res, updated, `Appointment status updated to ${status}`);
 };

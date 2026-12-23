@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { ALL_ROLES, ROLES } from '../constants/index.js';
 
 const userSchema = new mongoose.Schema(
   {
@@ -14,7 +15,6 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      index: true,
     },
     password: {
       type: String,
@@ -24,9 +24,8 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['admin', 'doctor', 'receptionist', 'lab_technician', 'patient'],
-      default: 'patient',
-      index: true,
+      enum: ALL_ROLES,
+      default: ROLES.PATIENT,
     },
     phone: {
       type: String,
@@ -39,7 +38,6 @@ const userSchema = new mongoose.Schema(
     isActive: {
       type: Boolean,
       default: true,
-      index: true,
     },
     patientProfile: {
       type: mongoose.Schema.Types.ObjectId,
@@ -61,12 +59,12 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+userSchema.index({ role: 1, isActive: 1 });
+userSchema.index({ createdAt: -1 });
+
 // Hash password before saving
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  const salt = await bcrypt.genSalt(10);
-  this.password = await bcrypt.hash(this.password, salt);
-  next();
+userSchema.pre('save', async function hashPassword() {
+  if (this.isModified('password')) this.password = await bcrypt.hash(this.password, 10);
 });
 
 // Compare password method

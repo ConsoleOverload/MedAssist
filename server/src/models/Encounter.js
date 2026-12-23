@@ -1,4 +1,10 @@
 import mongoose from 'mongoose';
+import {
+  AI_SUMMARY_STATUS,
+  AI_SUMMARY_STATUSES,
+  ENCOUNTER_STATUS,
+  ENCOUNTER_STATUSES,
+} from '../constants/index.js';
 
 const encounterSchema = new mongoose.Schema(
   {
@@ -13,30 +19,25 @@ const encounterSchema = new mongoose.Schema(
       ref: 'Appointment',
       required: true,
       unique: true, // One encounter per appointment
-      index: true,
     },
     patientId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Patient',
       required: true,
-      index: true,
     },
     doctorId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Doctor',
       required: true,
-      index: true,
     },
     status: {
       type: String,
-      enum: ['draft', 'finalized', 'amended'],
-      default: 'draft',
-      index: true,
+      enum: ENCOUNTER_STATUSES,
+      default: ENCOUNTER_STATUS.DRAFT,
     },
     encounterDate: {
       type: Date,
       default: Date.now,
-      index: true,
     },
     // Vitals
     vitals: {
@@ -45,7 +46,8 @@ const encounterSchema = new mongoose.Schema(
       heartRate: { type: Number },
       temperature: { type: Number },
       respiratoryRate: { type: Number },
-      oxygenSaturation: { type: Number },
+      oxygenSaturation: { type: Number }, // SpO2 %, on room air
+      peakFlow: { type: Number }, // PEFR, L/min
       weightKg: { type: Number },
       heightCm: { type: Number },
       bmi: { type: Number },
@@ -88,8 +90,8 @@ const encounterSchema = new mongoose.Schema(
       generatedText: { type: String, default: '' },
       status: {
         type: String,
-        enum: ['none', 'unapproved_draft', 'approved_by_clinician', 'rejected'],
-        default: 'none',
+        enum: AI_SUMMARY_STATUSES,
+        default: AI_SUMMARY_STATUS.NONE,
       },
       approvedAt: { type: Date },
       approvedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
@@ -111,5 +113,8 @@ const encounterSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+encounterSchema.index({ patientId: 1, encounterDate: -1 });
+encounterSchema.index({ doctorId: 1, encounterDate: -1 });
 
 export const Encounter = mongoose.model('Encounter', encounterSchema);

@@ -1,146 +1,96 @@
-import { Prescription } from '../models/Prescription.js';
-import { explainPrescriptionInstructions } from '../services/aiService.js';
-import { recordAuditEvent } from '../services/auditService.js';
-import { createNotification } from '../services/notificationService.js';
+import { ROLES } from '../constants/index.js';
+import { PATIENT_CLINICAL, withDoctor, withPatient } from '../constants/projections.js';
+import { Encounter } from '../models/Encounter.js';
 import { Patient } from '../models/Patient.js';
-import { sendSuccess, sendError } from '../utils/response.js';
+import { Prescription } from '../models/Prescription.js';
+import { explainPrescription } from '../services/aiService.js';
+import { recordAudit } from '../services/auditService.js';
+import { notify } from '../services/notificationService.js';
+import { nextPrescriptionNumber } from '../services/sequenceService.js';
+import { AppError, notFound } from '../utils/AppError.js';
+import { paginate } from '../utils/query.js';
+import { sendSuccess } from '../utils/response.js';
 
-export const listPrescriptions = async (req, res, next) => {
-  try {
-    const { patientId, doctorId } = req.query;
-    const query = {};
+const details = [
+  withPatient(PATIENT_CLINICAL),
+  withDoctor,
+  { path: 'encounterId', select: 'encounterNumber encounterDate' },
+];
 
-    if (req.user.role === 'patient') {
-      if (!req.user.patientId) return sendSuccess(res, []);
-      query.patientId = req.user.patientId;
-    } else {
-      if (patientId) query.patientId = patientId;
-      if (doctorId) query.doctorId = doctorId;
-    }
+/** Limits patients to their own prescriptions as part of the query itself. */
+const visibleTo = (user, id) =>
+  user.role === ROLES.PATIENT ? { _id: id, patientId: user.patientId ?? null } : { _id: id };
 
-    const prescriptions = await Prescription.find(query)
-      .populate('patientId', 'firstName lastName mrn dateOfBirth gender')
-      .populate({ path: 'doctorId', populate: { path: 'userId', select: 'name' } })
-      .populate('encounterId', 'encounterNumber encounterDate')
-      .sort({ createdAt: -1 });
+export const listPrescriptions = async (req, res) => {
+  const { page, limit, ...filters } = req.query;
+  let filter = Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== undefined));
 
-    return sendSuccess(res, prescriptions);
-  } catch (error) {
-    next(error);
+  if (req.user.role === ROLES.PATIENT) {
+    if (!req.user.patientId) return sendSuccess(res, []);
+    filter = { patientId: req.user.patientId };
   }
+
+  const { items, meta } = await paginate(Prescription, filter, {
+    page,
+    limit,
+    sort: { createdAt: -1 },
+    populate: details,
+  });
+  return sendSuccess(res, items, 'Prescriptions retrieved', 200, meta);
 };
 
-export const createPrescription = async (req, res, next) => {
-  try {
-    const { encounterId, patientId, doctorId, medications, generalInstructions, dietaryAdvice } = req.body;
-
-    if (!patientId || !medications || medications.length === 0) {
-      return sendError(res, 'Patient and at least one medication are required.', 400);
-    }
-
-    const targetDoctorId = doctorId || req.user.doctorId;
-    if (!targetDoctorId) {
-      return sendError(res, 'Doctor identification is required.', 400);
-    }
-
-    const count = await Prescription.countDocuments();
-    const prescriptionNumber = `RX-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(count + 1).padStart(3, '0')}`;
-
-    const prescription = await Prescription.create({
-      prescriptionNumber,
-      encounterId,
-      patientId,
-      doctorId: targetDoctorId,
-      medications,
-      generalInstructions,
-      dietaryAdvice,
-    });
-
-    // Notify patient
-    const patient = await Patient.findById(patientId);
-    if (patient?.userId) {
-      await createNotification({
-        userId: patient.userId,
-        title: 'New Prescription Issued',
-        message: `Your prescription (${prescriptionNumber}) has been issued. You can view medications and instructions in your portal.`,
-        type: 'clinical',
-        link: '/patient/prescriptions',
-      });
-    }
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'PRESCRIPTION_CREATE',
-      resourceType: 'Prescription',
-      resourceId: prescription._id,
-      outcome: 'success',
-      details: { prescriptionNumber, patientId },
-      req,
-    });
-
-    return sendSuccess(res, prescription, 'Prescription created successfully', 201);
-  } catch (error) {
-    next(error);
-  }
+export const getPrescriptionById = async (req, res) => {
+  const prescription = await Prescription.findOne(visibleTo(req.user, req.params.id)).populate(details).lean();
+  if (!prescription) throw notFound('Prescription');
+  return sendSuccess(res, prescription);
 };
 
-export const generateAIExplanation = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const prescription = await Prescription.findById(id);
-
-    if (!prescription) {
-      return sendError(res, 'Prescription not found', 404);
-    }
-
-    const aiResult = await explainPrescriptionInstructions({
-      medications: prescription.medications,
-      generalInstructions: prescription.generalInstructions,
-      dietaryAdvice: prescription.dietaryAdvice,
-    });
-
-    prescription.plainLanguageExplanation = {
-      text: aiResult.explanation,
-      generatedAt: new Date(),
-    };
-
-    await prescription.save();
-
-    return sendSuccess(res, prescription.plainLanguageExplanation, 'Patient-friendly explanation generated');
-  } catch (error) {
-    next(error);
+export const createPrescription = async (req, res) => {
+  const { encounterId, patientId } = req.body;
+  const doctorId = req.body.doctorId || req.user.doctorId;
+  if (!doctorId) throw new AppError('Choose the prescribing doctor.', 422);
+  if (!(await Encounter.exists({ _id: encounterId, patientId }))) {
+    throw new AppError('This visit does not belong to the selected patient.', 422);
   }
+
+  const prescription = await Prescription.create({
+    ...req.body,
+    doctorId,
+    prescriptionNumber: await nextPrescriptionNumber(),
+  });
+  const { prescriptionNumber } = prescription;
+
+  const patient = await Patient.findById(patientId).select('userId').lean();
+  await notify({
+    userId: patient?.userId,
+    title: 'New prescription issued',
+    message: `Prescription ${prescriptionNumber} is ready. Open it to see how to take your medicines.`,
+    type: 'clinical',
+    link: '/patient/prescriptions',
+  });
+  await recordAudit(req, {
+    action: 'PRESCRIPTION_CREATE',
+    resourceType: 'Prescription',
+    resourceId: prescription._id,
+    details: { prescriptionNumber },
+  });
+  return sendSuccess(res, prescription, `Prescription ${prescriptionNumber} issued`, 201);
 };
 
-export const getPrescriptionById = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const prescription = await Prescription.findById(id)
-      .populate('patientId')
-      .populate({
-        path: 'doctorId',
-        populate: [
-          { path: 'userId', select: 'name email phone' },
-          { path: 'departmentId', select: 'name' },
-        ],
-      })
-      .populate('encounterId');
+export const generateAIExplanation = async (req, res) => {
+  const prescription = await Prescription.findOne(visibleTo(req.user, req.params.id));
+  if (!prescription) throw notFound('Prescription');
 
-    if (!prescription) {
-      return sendError(res, 'Prescription not found', 404);
-    }
+  prescription.plainLanguageExplanation = {
+    text: await explainPrescription(prescription.toObject()),
+    generatedAt: new Date(),
+  };
+  await prescription.save();
 
-    // Role check: patient can only view their own prescription
-    if (req.user.role === 'patient') {
-      if (!req.user.patientId || req.user.patientId.toString() !== prescription.patientId._id.toString()) {
-        return sendError(res, 'Access denied', 403);
-      }
-    }
-
-    return sendSuccess(res, prescription);
-  } catch (error) {
-    next(error);
-  }
+  await recordAudit(req, {
+    action: 'PRESCRIPTION_EXPLAINED',
+    resourceType: 'Prescription',
+    resourceId: prescription._id,
+  });
+  return sendSuccess(res, prescription.plainLanguageExplanation, 'Plain-language guide ready');
 };

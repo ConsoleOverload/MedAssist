@@ -1,183 +1,150 @@
+import { INVOICE_STATUS, ROLES } from '../constants/index.js';
+import { PATIENT_BILLING, withName, withPatient } from '../constants/projections.js';
 import { Invoice } from '../models/Invoice.js';
 import { Patient } from '../models/Patient.js';
-import { recordAuditEvent } from '../services/auditService.js';
-import { createNotification } from '../services/notificationService.js';
-import { sendSuccess, sendError } from '../utils/response.js';
+import { recordAudit } from '../services/auditService.js';
+import { notify } from '../services/notificationService.js';
+import { nextInvoiceNumber, nextReceiptNumber } from '../services/sequenceService.js';
+import { AppError, notFound } from '../utils/AppError.js';
+import { paginate } from '../utils/query.js';
+import { sendSuccess } from '../utils/response.js';
 
-export const listInvoices = async (req, res, next) => {
-  try {
-    const { patientId, status, page = 1, limit = 50 } = req.query;
-    const query = {};
+const details = [
+  withPatient(PATIENT_BILLING),
+  { path: 'appointmentId', select: 'appointmentNumber appointmentDate' },
+  withName('createdBy'),
+];
 
-    if (req.user.role === 'patient') {
-      if (!req.user.patientId) return sendSuccess(res, []);
-      query.patientId = req.user.patientId;
-    } else {
-      if (patientId) query.patientId = patientId;
-      if (status) query.status = status;
-    }
+const roundMoney = (amount) => Math.round((amount + Number.EPSILON) * 100) / 100;
 
-    const pageNum = parseInt(page, 10);
-    const limitNum = parseInt(limit, 10);
-    const skip = (pageNum - 1) * limitNum;
-
-    const [invoices, total] = await Promise.all([
-      Invoice.find(query)
-        .populate('patientId', 'firstName lastName mrn phone email')
-        .populate('appointmentId', 'appointmentNumber appointmentDate')
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limitNum),
-      Invoice.countDocuments(query),
-    ]);
-
-    return sendSuccess(res, invoices, 'Invoices retrieved', 200, {
-      page: pageNum,
-      limit: limitNum,
-      total,
-      pages: Math.ceil(total / limitNum),
-    });
-  } catch (error) {
-    next(error);
+export const listInvoices = async (req, res) => {
+  const { patientId, status, page, limit } = req.query;
+  const filter = {};
+  if (status) filter.status = status;
+  if (req.user.role === ROLES.PATIENT) {
+    if (!req.user.patientId) return sendSuccess(res, []);
+    filter.patientId = req.user.patientId;
+  } else if (patientId) {
+    filter.patientId = patientId;
   }
+
+  const { items, meta } = await paginate(Invoice, filter, {
+    page,
+    limit,
+    sort: { createdAt: -1 },
+    populate: details,
+  });
+  return sendSuccess(res, items, 'Invoices retrieved', 200, meta);
 };
 
-export const createInvoice = async (req, res, next) => {
-  try {
-    const { patientId, appointmentId, encounterId, items, discount = 0, tax = 0 } = req.body;
+export const getInvoiceById = async (req, res) => {
+  const filter = { _id: req.params.id };
+  if (req.user.role === ROLES.PATIENT) filter.patientId = req.user.patientId ?? null;
 
-    if (!patientId || !Array.isArray(items) || items.length === 0) {
-      return sendError(res, 'Patient ID and at least one billable item are required', 400);
-    }
-
-    const subtotal = items.reduce((sum, item) => sum + (Number(item.quantity) || 1) * Number(item.unitPrice), 0);
-    const totalAmount = Math.max(0, subtotal - Number(discount) + Number(tax));
-    const balanceAmount = totalAmount;
-
-    const count = await Invoice.countDocuments();
-    const invoiceNumber = `INV-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String(count + 1).padStart(3, '0')}`;
-
-    const invoice = await Invoice.create({
-      invoiceNumber,
-      patientId,
-      appointmentId,
-      encounterId,
-      items,
-      subtotal,
-      discount: Number(discount),
-      tax: Number(tax),
-      totalAmount,
-      paidAmount: 0,
-      balanceAmount,
-      status: 'pending',
-      createdBy: req.user.userId,
-    });
-
-    const patient = await Patient.findById(patientId);
-    if (patient?.userId) {
-      await createNotification({
-        userId: patient.userId,
-        title: 'New Clinic Invoice Generated',
-        message: `Invoice ${invoiceNumber} for $${totalAmount.toFixed(2)} has been generated.`,
-        type: 'billing',
-        link: '/patient/invoices',
-      });
-    }
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'INVOICE_CREATE',
-      resourceType: 'Invoice',
-      resourceId: invoice._id,
-      outcome: 'success',
-      details: { invoiceNumber, totalAmount },
-      req,
-    });
-
-    return sendSuccess(res, invoice, 'Invoice generated successfully', 201);
-  } catch (error) {
-    next(error);
-  }
+  const invoice = await Invoice.findOne(filter).populate(details).lean();
+  if (!invoice) throw notFound('Invoice');
+  return sendSuccess(res, invoice);
 };
 
-export const recordPayment = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const { amount, method = 'cash', transactionReference = '', notes = '' } = req.body;
+export const createInvoice = async (req, res) => {
+  const { patientId, appointmentId, encounterId, discount = 0, tax = 0 } = req.body;
+  const patient = await Patient.findById(patientId).select('userId').lean();
+  if (!patient) throw notFound('Patient');
 
-    const paymentAmount = Number(amount);
-    if (!paymentAmount || paymentAmount <= 0) {
-      return sendError(res, 'Valid payment amount greater than zero is required', 400);
-    }
+  // Amounts are always worked out here; totals sent by the browser are ignored.
+  const items = req.body.items.map(({ quantity = 1, ...item }) => ({
+    ...item,
+    quantity,
+    amount: roundMoney(quantity * item.unitPrice),
+  }));
+  const subtotal = roundMoney(items.reduce((sum, item) => sum + item.amount, 0));
+  if (discount > subtotal) throw new AppError('The discount cannot be more than the subtotal.', 422);
+  const totalAmount = roundMoney(subtotal - discount + tax);
 
-    const invoice = await Invoice.findById(id).populate('patientId');
-    if (!invoice) return sendError(res, 'Invoice not found', 404);
+  const invoice = await Invoice.create({
+    invoiceNumber: await nextInvoiceNumber(),
+    patientId,
+    appointmentId,
+    encounterId,
+    items,
+    subtotal,
+    discount,
+    tax,
+    totalAmount,
+    paidAmount: 0,
+    balanceAmount: totalAmount,
+    status: totalAmount === 0 ? INVOICE_STATUS.PAID : INVOICE_STATUS.PENDING,
+    createdBy: req.user.userId,
+  });
 
-    if (invoice.status === 'paid') {
-      return sendError(res, 'This invoice has already been paid in full', 400);
-    }
-
-    const receiptNumber = `RCP-${Date.now().toString().slice(-6)}`;
-
-    invoice.payments.push({
-      receiptNumber,
-      amount: paymentAmount,
-      method,
-      transactionReference,
-      paidAt: new Date(),
-      receivedBy: req.user.userId,
-      notes,
-    });
-
-    invoice.paidAmount += paymentAmount;
-    invoice.balanceAmount = Math.max(0, invoice.totalAmount - invoice.paidAmount);
-
-    if (invoice.balanceAmount === 0) {
-      invoice.status = 'paid';
-    } else {
-      invoice.status = 'partially_paid';
-    }
-
-    await invoice.save();
-
-    await recordAuditEvent({
-      actorId: req.user.userId,
-      actorName: req.user.name,
-      actorRole: req.user.role,
-      action: 'PAYMENT_RECORD',
-      resourceType: 'Invoice',
-      resourceId: invoice._id,
-      outcome: 'success',
-      details: { amount: paymentAmount, method, receiptNumber, remainingBalance: invoice.balanceAmount },
-      req,
-    });
-
-    return sendSuccess(res, invoice, `Payment of $${paymentAmount.toFixed(2)} recorded. Receipt: ${receiptNumber}`);
-  } catch (error) {
-    next(error);
-  }
+  await notify({
+    userId: patient.userId,
+    title: 'New invoice',
+    message: `Invoice ${invoice.invoiceNumber} for $${totalAmount.toFixed(2)} has been issued.`,
+    type: 'billing',
+    link: '/patient/invoices',
+  });
+  await recordAudit(req, {
+    action: 'INVOICE_CREATE',
+    resourceType: 'Invoice',
+    resourceId: invoice._id,
+    details: { invoiceNumber: invoice.invoiceNumber, totalAmount },
+  });
+  return sendSuccess(res, invoice, 'Invoice created', 201);
 };
 
-export const getInvoiceById = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const invoice = await Invoice.findById(id)
-      .populate('patientId')
-      .populate('appointmentId')
-      .populate('createdBy', 'name');
+export const recordPayment = async (req, res) => {
+  const { method = 'cash', transactionReference = '', notes = '' } = req.body;
+  const amount = roundMoney(req.body.amount);
 
-    if (!invoice) return sendError(res, 'Invoice not found', 404);
-
-    if (req.user.role === 'patient') {
-      if (!req.user.patientId || req.user.patientId.toString() !== invoice.patientId._id.toString()) {
-        return sendError(res, 'Access denied', 403);
-      }
-    }
-
-    return sendSuccess(res, invoice);
-  } catch (error) {
-    next(error);
+  const invoice = await Invoice.findById(req.params.id).lean();
+  if (!invoice) throw notFound('Invoice');
+  if ([INVOICE_STATUS.PAID, INVOICE_STATUS.CANCELLED].includes(invoice.status)) {
+    throw new AppError(`This invoice is already ${invoice.status}.`, 409);
   }
+  if (amount > invoice.balanceAmount) {
+    throw new AppError(
+      `The payment is more than the balance due ($${invoice.balanceAmount.toFixed(2)}).`,
+      422
+    );
+  }
+
+  const receiptNumber = await nextReceiptNumber();
+  const paidAmount = roundMoney(invoice.paidAmount + amount);
+  const balanceAmount = roundMoney(invoice.totalAmount - paidAmount);
+
+  // Matching on the previous paidAmount stops two cashiers recording the same payment at once.
+  const updated = await Invoice.findOneAndUpdate(
+    { _id: invoice._id, paidAmount: invoice.paidAmount, status: invoice.status },
+    {
+      $push: {
+        payments: {
+          receiptNumber,
+          amount,
+          method,
+          transactionReference,
+          notes,
+          paidAt: new Date(),
+          receivedBy: req.user.userId,
+        },
+      },
+      $set: {
+        paidAmount,
+        balanceAmount,
+        status: balanceAmount <= 0 ? INVOICE_STATUS.PAID : INVOICE_STATUS.PARTIALLY_PAID,
+      },
+    },
+    { returnDocument: 'after', runValidators: true }
+  ).populate(details);
+  if (!updated) {
+    throw new AppError('Another payment was just recorded on this invoice. Please refresh and check.', 409);
+  }
+
+  await recordAudit(req, {
+    action: 'PAYMENT_RECORD',
+    resourceType: 'Invoice',
+    resourceId: updated._id,
+    details: { amount, method, receiptNumber, remainingBalance: balanceAmount },
+  });
+  return sendSuccess(res, updated, `Payment of $${amount.toFixed(2)} recorded. Receipt: ${receiptNumber}`);
 };

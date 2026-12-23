@@ -1,38 +1,30 @@
 import { AuditLog } from '../models/AuditLog.js';
 import { logger } from '../utils/logger.js';
 
-export const recordAuditEvent = async ({
-  actorId = null,
-  actorName = 'System',
-  actorRole = 'system',
-  action,
-  resourceType,
-  resourceId = null,
-  outcome = 'success',
-  details = {},
-  req = null,
-}) => {
+/**
+ * Appends an entry to the audit trail.
+ *
+ * `details` must hold identifiers and codes only, never names or clinical content. A failed
+ * write is logged as an error rather than thrown, so patient care is not blocked by it.
+ */
+export const recordAudit = async (
+  req,
+  { action, resourceType, resourceId, outcome = 'success', details = {}, actor = req.user }
+) => {
   try {
-    const ipAddress = req?.ip || req?.socket?.remoteAddress || '';
-    const userAgent = req?.headers ? req.headers['user-agent'] || '' : '';
-
-    const auditEntry = await AuditLog.create({
-      actorId,
-      actorName,
-      actorRole,
+    await AuditLog.create({
+      actorId: actor?.userId ?? null,
+      actorName: actor?.name ?? 'Unauthenticated',
+      actorRole: actor?.role ?? 'none',
       action,
       resourceType,
-      resourceId: resourceId ? resourceId.toString() : null,
+      resourceId: resourceId?.toString() ?? null,
       outcome,
       details,
-      ipAddress,
-      userAgent,
+      ipAddress: req.ip || '',
+      userAgent: req.headers['user-agent'] || '',
     });
-
-    return auditEntry;
   } catch (error) {
-    logger.error('Failed to record audit log:', error);
-    // Never crash the primary workflow if an audit log fails, but log aggressively
-    return null;
+    logger.error(`AUDIT WRITE FAILED for ${action}`, { requestId: req.requestId, code: error.code });
   }
 };
