@@ -106,7 +106,10 @@ export const PatientSearch = ({ onSelect, id, hasShortcut = true, autoFocus = fa
                 role="option"
                 aria-selected={index === highlighted}
                 className={clsx('cursor-pointer px-4 py-2', index === highlighted && 'bg-surface-container')}
-                onPointerEnter={() => setHighlighted(index)}
+                onPointerMove={(event) => {
+                  // Not when the list merely opens under a resting mouse: Enter would pick the wrong one.
+                  if (event.movementX || event.movementY) setHighlighted(index);
+                }}
                 onMouseDown={(event) => {
                   event.preventDefault(); // keep focus so blur does not hide the list first
                   choose(patient);
