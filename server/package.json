@@ -10,6 +10,7 @@
     "seed": "node src/seed/seed.js",
     "db:local": "node src/scripts/localDatabase.js",
     "db:check": "node src/scripts/checkDatabase.js",
+    "bench": "node bench/run.js",
     "pretest": "node src/scripts/downloadMongo.js",
     "test": "node --test \"tests/**/*.test.js\""
   },
