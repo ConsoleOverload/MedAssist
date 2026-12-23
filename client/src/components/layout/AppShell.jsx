@@ -1,36 +1,45 @@
-import React, { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import clsx from 'clsx';
+import { Suspense, useEffect, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { PageLoader } from '../ui/index.js';
+import { ErrorBoundary } from './ErrorBoundary.jsx';
 import { Sidebar } from './Sidebar.jsx';
 import { TopNav } from './TopNav.jsx';
 
 export const AppShell = () => {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    setIsMobileOpen(false);
+    window.scrollTo(0, 0);
+  }, [pathname]);
 
   return (
-    <div className="min-h-screen bg-surface relative">
-      {/* Sidebar */}
+    <>
+      <a
+        href="#main"
+        className="sr-only z-50 rounded-lg bg-primary px-4 py-2 font-semibold text-on-primary focus:not-sr-only focus:fixed focus:left-4 focus:top-3"
+      >
+        Skip to content
+      </a>
       <Sidebar
         isCollapsed={isCollapsed}
-        toggleCollapsed={() => setIsCollapsed(!isCollapsed)}
+        onToggleCollapsed={() => setIsCollapsed((value) => !value)}
         isMobileOpen={isMobileOpen}
-        closeMobile={() => setIsMobileOpen(false)}
+        onCloseMobile={() => setIsMobileOpen(false)}
       />
-
-      {/* Main Workspace Offset by Sidebar Width */}
-      <div
-        className={`min-h-screen flex flex-col transition-all duration-300 ${
-          isCollapsed ? 'lg:pl-20' : 'lg:pl-64'
-        }`}
-      >
-        <TopNav openMobile={() => setIsMobileOpen(true)} isSidebarCollapsed={isCollapsed} />
-
-        <main className="w-full pt-16 flex-1 bg-surface min-h-[calc(100vh-4rem)]">
-          <div className="w-full max-w-[1600px] mx-auto px-space-base sm:px-space-xl py-space-lg">
-            <Outlet />
-          </div>
+      <div className={clsx('transition-[padding] duration-200', isCollapsed ? 'lg:pl-16' : 'lg:pl-60')}>
+        <TopNav onOpenMenu={() => setIsMobileOpen(true)} />
+        <main id="main" className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6">
+          <ErrorBoundary key={pathname}>
+            <Suspense fallback={<PageLoader />}>
+              <Outlet />
+            </Suspense>
+          </ErrorBoundary>
         </main>
       </div>
-    </div>
+    </>
   );
 };

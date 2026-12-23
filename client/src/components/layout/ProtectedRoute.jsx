@@ -1,64 +1,31 @@
-import React from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
+import { ROLE_HOME_PATHS } from '../../constants/roles.js';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { ShieldAlert } from 'lucide-react';
-import { Button } from '../common/Button.jsx';
+import { EmptyState, ErrorState, PageLoader, buttonClass } from '../ui/index.js';
 
-export const ProtectedRoute = ({ children, allowedRoles = [] }) => {
-  const { user, isAuthenticated, loading, logout } = useAuth();
+/** Requires a signed-in user. The API enforces access on its own; this only guides navigation. */
+export const RequireAuth = () => {
+  const { user, loading, connectionError, retry } = useAuth();
   const location = useLocation();
+  if (loading) return <PageLoader />;
+  if (connectionError) return <ErrorState error={connectionError} onRetry={retry} />;
+  if (!user) return <Navigate to="/login" state={{ from: location }} replace />;
+  return <Outlet />;
+};
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-teal-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-medium text-slate-600">Verifying clinical credentials...</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
-  if (allowedRoles.length > 0 && !allowedRoles.includes(user.role)) {
-    return (
-      <div className="min-h-[70vh] flex items-center justify-center p-6">
-        <div className="max-w-md w-full text-center bg-white p-8 rounded-2xl border border-slate-200 shadow-card">
-          <div className="w-14 h-14 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
-            <ShieldAlert className="w-8 h-8" />
-          </div>
-          <h2 className="text-lg font-bold text-slate-900">Access Restricted</h2>
-          <p className="text-xs text-slate-500 mt-2 mb-6">
-            Your account role (<span className="font-semibold text-slate-800">{user.role}</span>) does not have authorization to view this medical clinical module.
-          </p>
-          <div className="flex justify-center gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                const defaultRolePaths = {
-                  admin: '/admin/dashboard',
-                  doctor: '/doctor/dashboard',
-                  receptionist: '/receptionist/dashboard',
-                  lab_technician: '/lab/queue',
-                  patient: '/patient/dashboard',
-                };
-                window.location.href = defaultRolePaths[user.role] || '/login';
-              }}
-            >
-              Go to My Workspace
-            </Button>
-            <Button variant="danger" size="sm" onClick={logout}>
-              Sign Out
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return children;
+export const RequireRole = ({ roles }) => {
+  const { user } = useAuth();
+  if (roles.includes(user.role)) return <Outlet />;
+  return (
+    <EmptyState
+      icon="lock"
+      title="This page is not part of your workspace"
+      description="Your account does not have access to it. If you need it, ask your clinic administrator."
+      action={
+        <Link to={ROLE_HOME_PATHS[user.role]} className={buttonClass()}>
+          Go to my workspace
+        </Link>
+      }
+    />
+  );
 };

@@ -1,0 +1,116 @@
+import { useState } from 'react';
+import { adminApi, catalogApi } from '../../api/index.js';
+import { Alert, Button, Input, Modal, Select } from '../../components/ui/index.js';
+import { ROLES, ROLE_LABELS, STAFF_ROLES } from '../../constants/roles.js';
+import { useAction } from '../../hooks/useAction.js';
+import { useApi } from '../../hooks/useApi.js';
+import { required, useForm } from '../../hooks/useForm.js';
+import { splitList } from '../../utils/format.js';
+
+const ROLE_OPTIONS = STAFF_ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }));
+const EMPTY_FORM = {
+  name: '',
+  email: '',
+  password: '',
+  role: '',
+  phone: '',
+  departmentId: '',
+  licenseNumber: '',
+  specialties: '',
+  consultationFee: '100',
+  roomNumber: '',
+};
+
+export const AddStaffModal = ({ onClose, onAdded }) => {
+  const { bind, values, validate, showServerErrors } = useForm(EMPTY_FORM);
+  const departments = useApi('departments', catalogApi.listDepartments);
+  const { run, isBusy } = useAction();
+  const [problem, setProblem] = useState('');
+  const isDoctor = values.role === ROLES.DOCTOR;
+
+  const onSubmit = async (event) => {
+    event.preventDefault();
+    setProblem('');
+    const isValid = validate({
+      name: required('Enter the full name'),
+      email: required('Enter an email address'),
+      password: (value) => (value.length >= 8 ? null : 'Use at least 8 characters'),
+      role: required('Choose a role'),
+      ...(isDoctor && {
+        departmentId: required('Choose a department'),
+        licenseNumber: required('Enter the license number'),
+      }),
+    });
+    if (!isValid) return;
+
+    const { name, email, password, role, phone, specialties, ...doctorDetails } = values;
+    const isDone = await run(
+      () =>
+        adminApi.createStaff({
+          name,
+          email,
+          password,
+          role,
+          phone,
+          ...(isDoctor && { ...doctorDetails, specialties: splitList(specialties) }),
+        }),
+      {
+        success: `${name} can now sign in.`,
+        onError: (error) => {
+          if (!showServerErrors(error)) setProblem(error.message);
+          return true;
+        },
+      }
+    );
+    if (isDone) onAdded();
+  };
+
+  return (
+    <Modal
+      title="Add a staff member"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="staff-form" isLoading={isBusy}>
+            Create account
+          </Button>
+        </>
+      }
+    >
+      <form id="staff-form" onSubmit={onSubmit} noValidate className="grid gap-4 sm:grid-cols-2">
+        {problem && <Alert className="sm:col-span-2">{problem}</Alert>}
+        <Input label="Full name" required {...bind('name')} />
+        <Select label="Role" placeholder="Choose a role" options={ROLE_OPTIONS} required {...bind('role')} />
+        <Input label="Email address" type="email" autoComplete="off" required {...bind('email')} />
+        <Input
+          label="Temporary password"
+          type="password"
+          autoComplete="new-password"
+          hint="At least 8 characters"
+          required
+          {...bind('password')}
+        />
+        <Input label="Phone" type="tel" {...bind('phone')} />
+        {isDoctor && (
+          <fieldset className="grid gap-4 border-t border-surface-container pt-4 sm:col-span-2 sm:grid-cols-2">
+            <legend className="sr-only">Doctor details</legend>
+            <Select
+              label="Department"
+              required
+              placeholder={departments.loading ? 'Loading…' : 'Choose a department'}
+              options={(departments.data ?? []).map((item) => ({ value: item._id, label: item.name }))}
+              {...bind('departmentId')}
+            />
+            <Input label="License number" inputClassName="data" required {...bind('licenseNumber')} />
+            <Input label="Specialties" hint="Separate with commas" {...bind('specialties')} />
+            <Input label="Room" placeholder="e.g. Suite 201" {...bind('roomNumber')} />
+            <Input label="Consultation fee ($)" type="number" min="0" {...bind('consultationFee')} />
+          </fieldset>
+        )}
+      </form>
+    </Modal>
+  );
+};

@@ -1,88 +1,37 @@
-export const APP_ROLES = [
-  {
-    id: 'receptionist',
-    label: 'Receptionist',
-    shortLabel: 'Receptionist',
-    badgeLabel: 'Receptionist',
-    title: 'Create Receptionist Account',
-    sub: 'Front desk intake, live waiting queue management & appointment booking',
-    homePath: '/receptionist/dashboard',
-    demoEmail: 'receptionist@medassist.local',
-    demoPassword: 'ReceptPass123!',
-    demoName: 'Hannah Brooks',
-    color: 'bg-blue-700 text-white hover:bg-blue-800',
-    ringColor: 'ring-blue-500',
-  },
-  {
-    id: 'doctor',
-    label: 'Doctor',
-    shortLabel: 'Doctor',
-    badgeLabel: 'Doctor',
-    title: 'Create Doctor Account',
-    sub: 'Physician portal for clinical consultation, electronic prescriptions & diagnostics',
-    homePath: '/doctor/dashboard',
-    demoEmail: 'doctor@medassist.local',
-    demoPassword: 'DoctorPass123!',
-    demoName: 'Dr. Marcus Sterling, MD',
-    color: 'bg-teal-700 text-white hover:bg-teal-800',
-    ringColor: 'ring-teal-500',
-  },
-  {
-    id: 'patient',
-    label: 'Patient',
-    shortLabel: 'Patient',
-    badgeLabel: 'Patient',
-    title: 'Create Patient Account',
-    sub: 'Patient self-service portal for health records, prescriptions & lab results',
-    homePath: '/patient/dashboard',
-    demoEmail: 'patient@medassist.local',
-    demoPassword: 'PatientPass123!',
-    demoName: 'Arthur Pendelton',
-    color: 'bg-emerald-700 text-white hover:bg-emerald-800',
-    ringColor: 'ring-emerald-500',
-  },
-  {
-    id: 'lab_technician',
-    label: 'Lab Technician',
-    shortLabel: 'Lab Tech',
-    badgeLabel: 'Lab Technician',
-    title: 'Create Lab Technician Account',
-    sub: 'Diagnostic specimen processing, test entry & lab result authorization',
-    homePath: '/lab/queue',
-    demoEmail: 'labtech@medassist.local',
-    demoPassword: 'LabPass123!',
-    demoName: 'Julian Hayes, MLS',
-    color: 'bg-purple-700 text-white hover:bg-purple-800',
-    ringColor: 'ring-purple-500',
-  },
-  {
-    id: 'admin',
-    label: 'Administrator',
-    shortLabel: 'Admin',
-    badgeLabel: 'Administrator',
-    title: 'Create Administrator Account',
-    sub: 'Clinic governance, staff management, departments, and system audit logs',
-    homePath: '/admin/dashboard',
-    demoEmail: 'admin@medassist.local',
-    demoPassword: 'AdminPass123!',
-    demoName: 'Eleanor Vance, RN',
-    color: 'bg-slate-900 text-white hover:bg-slate-800',
-    ringColor: 'ring-slate-500',
-  },
-];
+export const ROLES = Object.freeze({
+  ADMIN: 'admin',
+  DOCTOR: 'doctor',
+  RECEPTIONIST: 'receptionist',
+  LAB_TECHNICIAN: 'lab_technician',
+  PATIENT: 'patient',
+});
 
-export const ROLE_LABELS = {
-  receptionist: 'Receptionist',
-  doctor: 'Doctor',
-  patient: 'Patient',
-  lab_technician: 'Lab Technician',
+export const ROLE_LABELS = Object.freeze({
   admin: 'Administrator',
-};
+  doctor: 'Doctor',
+  receptionist: 'Receptionist',
+  lab_technician: 'Lab Technician',
+  patient: 'Patient',
+});
 
-export const ROLE_HOME_PATHS = {
-  receptionist: '/receptionist/dashboard',
-  doctor: '/doctor/dashboard',
-  patient: '/patient/dashboard',
-  lab_technician: '/lab/queue',
+export const ROLE_HOME_PATHS = Object.freeze({
   admin: '/admin/dashboard',
-};
+  doctor: '/doctor/dashboard',
+  receptionist: '/receptionist/dashboard',
+  lab_technician: '/lab/queue',
+  patient: '/patient/dashboard',
+});
+
+export const STAFF_ROLES = Object.freeze(['doctor', 'receptionist', 'lab_technician', 'admin']);
+
+/** Which roles may open each part of the site. The API enforces the same rules on its own. */
+export const AREA_ROLES = Object.freeze({
+  '/admin': [ROLES.ADMIN],
+  '/doctor': [ROLES.DOCTOR, ROLES.ADMIN],
+  '/receptionist': [ROLES.RECEPTIONIST, ROLES.ADMIN],
+  '/lab': [ROLES.LAB_TECHNICIAN, ROLES.DOCTOR, ROLES.ADMIN],
+  '/patient': [ROLES.PATIENT],
+});
+
+export const canVisit = (role, path) =>
+  Object.entries(AREA_ROLES).some(([area, roles]) => path.startsWith(`${area}/`) && roles.includes(role));

@@ -1,0 +1,153 @@
+import { useState } from 'react';
+import { adminApi } from '../../api/index.js';
+import { Badge, Button, Card, ConfirmDialog, DataTable, Input, PageHeader, Select, StatusPill } from '../../components/ui/index.js';
+import { ROLE_LABELS } from '../../constants/roles.js';
+import { ACCOUNT_STATUS } from '../../constants/status.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { useAction } from '../../hooks/useAction.js';
+import { useApi } from '../../hooks/useApi.js';
+import { useDebounce } from '../../hooks/useDebounce.js';
+import { formatDateTime } from '../../utils/format.js';
+import { AddStaffModal } from './AddStaffModal.jsx';
+
+const ROLE_OPTIONS = Object.entries(ROLE_LABELS).map(([value, label]) => ({ value, label }));
+
+export const StaffManagement = () => {
+  const { user: currentUser } = useAuth();
+  const [text, setText] = useState('');
+  const [role, setRole] = useState('');
+  const [page, setPage] = useState(1);
+  const [isAdding, setIsAdding] = useState(false);
+  const [deactivating, setDeactivating] = useState(null);
+  const search = useDebounce(text.trim());
+  const { run, busy, isBusy } = useAction();
+  const { data, loading, error, reload } = useApi(['users', search, role, page], () =>
+    adminApi.listUsers({ search, role, page, limit: 20 })
+  );
+
+  const toggle = async (user) => {
+    await run(() => adminApi.toggleUserStatus(user._id), {
+      key: user._id,
+      success: `${user.name} is now ${user.isActive ? 'deactivated' : 'active'}.`,
+    });
+    setDeactivating(null);
+    reload();
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Staff and accounts"
+        description="Who can sign in, and what they can do."
+        actions={
+          <Button icon="person_add" onClick={() => setIsAdding(true)}>
+            Add staff member
+          </Button>
+        }
+      />
+      <Card flush>
+        <div className="flex flex-wrap gap-3 border-b border-surface-container p-4">
+          <Input
+            aria-label="Search accounts"
+            type="search"
+            icon="search"
+            placeholder="Name, email or phone"
+            className="w-full sm:w-80"
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              setPage(1);
+            }}
+          />
+          <Select
+            aria-label="Filter by role"
+            placeholder="All roles"
+            options={ROLE_OPTIONS}
+            className="w-full sm:w-48"
+            value={role}
+            onChange={(event) => {
+              setRole(event.target.value);
+              setPage(1);
+            }}
+          />
+        </div>
+        <DataTable
+          rows={data?.items}
+          meta={data?.meta}
+          onPageChange={setPage}
+          loading={loading}
+          error={error}
+          onRetry={reload}
+          empty={{ icon: 'person_search', title: 'No accounts match' }}
+          columns={[
+            {
+              header: 'Name',
+              render: (user) => (
+                <>
+                  <p className="font-semibold">{user.name}</p>
+                  <p className="text-xs text-on-surface-variant">{user.email}</p>
+                </>
+              ),
+            },
+            { header: 'Role', render: (user) => <Badge>{ROLE_LABELS[user.role]}</Badge> },
+            {
+              header: 'Details',
+              render: (user) => {
+                if (user.doctorProfile) {
+                  return (
+                    <>
+                      {user.doctorProfile.departmentId?.name}
+                      <span className="data block text-xs text-on-surface-variant">{user.doctorProfile.licenseNumber}</span>
+                    </>
+                  );
+                }
+                return user.patientProfile ? <span className="data">{user.patientProfile.mrn}</span> : '—';
+              },
+            },
+            { header: 'Last sign-in', render: (user) => (user.lastLogin ? formatDateTime(user.lastLogin) : 'Never') },
+            {
+              header: 'Status',
+              render: (user) => <StatusPill map={ACCOUNT_STATUS} status={user.isActive ? 'active' : 'inactive'} />,
+            },
+            {
+              align: 'right',
+              render: (user) =>
+                user._id !== currentUser._id && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    isLoading={busy === user._id}
+                    onClick={() => (user.isActive ? setDeactivating(user) : toggle(user))}
+                  >
+                    {user.isActive ? 'Deactivate' : 'Activate'}
+                  </Button>
+                ),
+            },
+          ]}
+        />
+      </Card>
+      {isAdding && (
+        <AddStaffModal
+          onClose={() => setIsAdding(false)}
+          onAdded={() => {
+            setIsAdding(false);
+            reload();
+          }}
+        />
+      )}
+      {deactivating && (
+        <ConfirmDialog
+          title={`Deactivate ${deactivating.name}?`}
+          confirmLabel="Deactivate"
+          tone="danger"
+          isLoading={isBusy}
+          onClose={() => setDeactivating(null)}
+          onConfirm={() => toggle(deactivating)}
+        >
+          <p>They are signed out immediately and cannot sign in again. Their past records stay as they are.</p>
+          <p>You can activate the account again at any time.</p>
+        </ConfirmDialog>
+      )}
+    </>
+  );
+};

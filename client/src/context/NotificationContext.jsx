@@ -1,72 +1,30 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useCallback, useContext, useMemo } from 'react';
 import { notificationApi } from '../api/index.js';
+import { useApi } from '../hooks/useApi.js';
 import { useAuth } from './AuthContext.jsx';
 
 const NotificationContext = createContext(null);
+const POLL_MS = 30000;
 
 export const NotificationProvider = ({ children }) => {
-  const { isAuthenticated } = useAuth();
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const { user } = useAuth();
+  const { data, reload } = useApi(user ? ['notifications', user._id] : null, notificationApi.getMine, {
+    pollMs: POLL_MS,
+  });
 
-  const fetchNotifications = async () => {
-    if (!isAuthenticated) return;
-    try {
-      const data = await notificationApi.getMy();
-      setNotifications(data.notifications || []);
-      setUnreadCount(data.unreadCount || 0);
-    } catch {
-      // Ignore background notification fetch errors
-    }
-  };
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      fetchNotifications();
-      // Periodically refresh notifications every 30 seconds
-      const interval = setInterval(fetchNotifications, 30000);
-      return () => clearInterval(interval);
-    } else {
-      setNotifications([]);
-      setUnreadCount(0);
-    }
-  }, [isAuthenticated]);
-
-  const markRead = async (id) => {
-    try {
-      await notificationApi.markAsRead(id);
-      if (id === 'all') {
-        setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-        setUnreadCount(0);
-      } else {
-        setNotifications((prev) =>
-          prev.map((n) => (n._id === id ? { ...n, isRead: true } : n))
-        );
-        setUnreadCount((c) => Math.max(0, c - 1));
-      }
-    } catch {
-      // Ignore
-    }
-  };
-
-  return (
-    <NotificationContext.Provider
-      value={{
-        notifications,
-        unreadCount,
-        refresh: fetchNotifications,
-        markRead,
-      }}
-    >
-      {children}
-    </NotificationContext.Provider>
+  const markRead = useCallback(
+    async (id) => {
+      await notificationApi.markAsRead(id).catch(() => {}); // the next refresh shows the true state
+      reload();
+    },
+    [reload]
   );
+
+  const value = useMemo(
+    () => ({ notifications: data?.notifications ?? [], unreadCount: data?.unreadCount ?? 0, markRead }),
+    [data, markRead]
+  );
+  return <NotificationContext.Provider value={value}>{children}</NotificationContext.Provider>;
 };
 
-export const useNotifications = () => {
-  const context = useContext(NotificationContext);
-  if (!context) {
-    throw new Error('useNotifications must be used within a NotificationProvider');
-  }
-  return context;
-};
+export const useNotifications = () => useContext(NotificationContext);

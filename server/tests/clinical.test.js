@@ -99,6 +99,10 @@ describe('Visits', () => {
     assert.deepEqual(saved.body.data.vitals, { oxygenSaturation: 91, peakFlow: 310 });
     assert.equal((await save({ vitals: { oxygenSaturation: 970 } })).status, 422);
 
+    // Emptying a field removes the old reading instead of leaving it in the chart.
+    const cleared = await save({ vitals: { oxygenSaturation: '91', peakFlow: '' } });
+    assert.deepEqual(cleared.body.data.vitals, { oxygenSaturation: 91 });
+
     const summary = await api.request('POST', `${path}/ai-summary`, { as: 'doctor' });
     assert.equal(summary.body.data.status, 'unapproved_draft');
     assert.match(summary.body.data.generatedText, /SpO2 91%/);

@@ -1,85 +1,86 @@
 import { api } from './client.js';
 
+export { ApiError } from './client.js';
+
 export const authApi = {
   login: (credentials) => api.post('/auth/login', credentials),
-  register: (userData) => api.post('/auth/register', userData),
+  register: (details) => api.post('/auth/register', details),
   getMe: () => api.get('/auth/me'),
-  logout: () => api.post('/auth/logout', {}),
+  logout: () => api.post('/auth/logout'),
 };
 
 export const dashboardApi = {
-  getStats: () => api.get('/dashboard/stats'),
+  /** `view` lets an administrator load the doctor or receptionist desk. */
+  getStats: (view) => api.get('/dashboard/stats', { view }),
 };
 
 export const patientApi = {
-  list: (params = '') => api.get(`/patients?${params}`),
+  list: (params) => api.list('/patients', params),
   getById: (id) => api.get(`/patients/${id}`),
   create: (data) => api.post('/patients', data),
-  update: (id, data) => api.put(`/patients/${id}`, data),
   getTimeline: (id) => api.get(`/patients/${id}/timeline`),
+  getCareSummary: (id) => api.get(`/patients/${id}/care-summary`),
 };
 
 export const doctorApi = {
-  list: (params = '') => api.get(`/doctors?${params}`),
-  getById: (id) => api.get(`/doctors/${id}`),
-  getSlots: (id, date) => api.get(`/doctors/${id}/slots?date=${date}`),
-  updateAvailability: (id, schedules) => api.put(`/doctors/${id}/availability`, { schedules }),
+  list: () => api.get('/doctors'),
+  getSlots: (id, date) => api.get(`/doctors/${id}/slots`, { date }),
 };
 
 export const appointmentApi = {
-  list: (params = '') => api.get(`/appointments?${params}`),
-  getQueue: (params = '') => api.get(`/appointments/queue?${params}`),
+  list: (params) => api.list('/appointments', params),
+  getQueue: () => api.get('/appointments/queue'),
   book: (data) => api.post('/appointments/book', data),
-  updateStatus: (id, data) => api.patch(`/appointments/${id}/status`, data),
+  updateStatus: (id, status, extra) => api.patch(`/appointments/${id}/status`, { status, ...extra }),
 };
 
 export const encounterApi = {
   getByAppointment: (appointmentId) => api.get(`/encounters/appointment/${appointmentId}`),
   saveDraft: (id, data) => api.put(`/encounters/${id}/draft`, data),
-  finalize: (id) => api.post(`/encounters/${id}/finalize`, {}),
-  generateAISummary: (id) => api.post(`/encounters/${id}/ai-summary`, {}),
-  approveAISummary: (id, approvedText) => api.post(`/encounters/${id}/ai-summary/approve`, { approvedText }),
+  finalize: (id) => api.post(`/encounters/${id}/finalize`),
+  generateSummary: (id) => api.post(`/encounters/${id}/ai-summary`),
+  approveSummary: (id, approvedText) => api.post(`/encounters/${id}/ai-summary/approve`, { approvedText }),
 };
 
 export const prescriptionApi = {
-  list: (params = '') => api.get(`/prescriptions?${params}`),
-  getById: (id) => api.get(`/prescriptions/${id}`),
+  list: (params) => api.list('/prescriptions', params),
   create: (data) => api.post('/prescriptions', data),
-  explainAI: (id) => api.post(`/prescriptions/${id}/explain-ai`, {}),
+  explain: (id) => api.post(`/prescriptions/${id}/explain-ai`),
 };
 
 export const labApi = {
-  listOrders: (params = '') => api.get(`/lab?${params}`),
-  getById: (id) => api.get(`/lab/${id}`),
-  createOrder: (data) => api.post('/lab', data),
+  list: (params) => api.list('/lab', params),
+  create: (data) => api.post('/lab', data),
   collectSample: (id, accessionNumber) => api.patch(`/lab/${id}/collect-sample`, { accessionNumber }),
-  startProcessing: (id) => api.patch(`/lab/${id}/start-processing`, {}),
+  startProcessing: (id) => api.patch(`/lab/${id}/start-processing`),
   enterResults: (id, data) => api.post(`/lab/${id}/enter-results`, data),
-  verifyResults: (id) => api.patch(`/lab/${id}/verify`, {}),
-  releaseResults: (id) => api.patch(`/lab/${id}/release`, {}),
+  verify: (id) => api.patch(`/lab/${id}/verify`),
+  release: (id) => api.patch(`/lab/${id}/release`),
 };
 
 export const billingApi = {
-  listInvoices: (params = '') => api.get(`/billing?${params}`),
-  getById: (id) => api.get(`/billing/${id}`),
-  createInvoice: (data) => api.post('/billing', data),
+  list: (params) => api.list('/billing', params),
+  create: (data) => api.post('/billing', data),
   recordPayment: (id, data) => api.post(`/billing/${id}/payments`, data),
 };
 
 export const notificationApi = {
-  getMy: () => api.get('/notifications'),
-  markAsRead: (id) => api.patch(`/notifications/${id}/read`, {}),
+  getMine: () => api.get('/notifications'),
+  markAsRead: (id) => api.patch(`/notifications/${id}/read`),
 };
 
 export const adminApi = {
-  listUsers: (params = '') => api.get(`/users?${params}`),
+  listUsers: (params) => api.list('/users', params),
   createStaff: (data) => api.post('/users/staff', data),
-  toggleUserStatus: (id) => api.patch(`/users/${id}/toggle-status`, {}),
+  toggleUserStatus: (id) => api.patch(`/users/${id}/toggle-status`),
+  listAuditLogs: (params) => api.list('/audit', params),
+};
+
+export const catalogApi = {
   listDepartments: () => api.get('/departments'),
   createDepartment: (data) => api.post('/departments', data),
-  updateDepartment: (id, data) => api.put(`/departments/${id}`, data),
-  listServices: (params = '') => api.get(`/services?${params}`),
+  listServices: () => api.get('/services'),
   createService: (data) => api.post('/services', data),
   updateService: (id, data) => api.put(`/services/${id}`, data),
-  listAuditLogs: (params = '') => api.get(`/audit?${params}`),
+  removeService: (id) => api.delete(`/services/${id}`),
 };

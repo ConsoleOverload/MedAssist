@@ -1,0 +1,54 @@
+const DAY_FORMAT = { year: 'numeric', month: 'short', day: 'numeric' };
+
+/**
+ * Formats a calendar day (appointment date, date of birth). These are stored as midnight UTC, so
+ * they are read back in UTC; otherwise clinics west of Greenwich would see the previous day.
+ */
+export const formatDay = (value, options = DAY_FORMAT) =>
+  value ? new Date(value).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' }) : '—';
+
+/** Formats a moment in time (e.g. when a report was released) in the viewer's own timezone. */
+export const formatDate = (value) => (value ? new Date(value).toLocaleDateString('en-US', DAY_FORMAT) : '—');
+
+export const formatTime = (value) =>
+  value ? new Date(value).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '—';
+
+export const formatDateTime = (value) => (value ? `${formatDate(value)}, ${formatTime(value)}` : '—');
+
+/** Today as YYYY-MM-DD on the user's own calendar. */
+export const todayISO = () => {
+  const now = new Date();
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+    .map((part) => String(part).padStart(2, '0'))
+    .join('-');
+};
+
+export const ageFrom = (dateOfBirth) => {
+  if (!dateOfBirth) return null;
+  const born = new Date(dateOfBirth);
+  const now = new Date();
+  const hadBirthday =
+    now.getMonth() > born.getUTCMonth() ||
+    (now.getMonth() === born.getUTCMonth() && now.getDate() >= born.getUTCDate());
+  return now.getFullYear() - born.getUTCFullYear() - (hadBirthday ? 0 : 1);
+};
+
+export const fullName = (person) => [person?.firstName, person?.lastName].filter(Boolean).join(' ') || '—';
+
+/** e.g. "58 M" */
+export const ageAndSex = (patient) =>
+  [ageFrom(patient?.dateOfBirth), patient?.gender?.[0]?.toUpperCase()].filter((v) => v !== null && v).join(' ');
+
+export const doctorName = (doctor) => doctor?.userId?.name || 'Doctor';
+
+const moneyFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+export const money = (amount) => moneyFormat.format(Number(amount) || 0);
+
+/** "a, b , ,c" -> ['a', 'b', 'c'] */
+export const splitList = (text) =>
+  text
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+export const plural = (count, word, pluralWord = `${word}s`) => `${count} ${count === 1 ? word : pluralWord}`;
