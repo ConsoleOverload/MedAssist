@@ -84,3 +84,14 @@ describe('Wait times in use', () => {
     assert.ok(waits[1].highMinutes > waits[0].highMinutes);
   });
 });
+
+describe('Accuracy figure', () => {
+  useTestServer();
+
+  test('reads only visits that have an estimate', async () => {
+    const filter = { 'waitEstimate.shown': { $exists: true }, consultationStartTime: { $gt: new Date(0) } };
+    const plan = await Appointment.find(filter).sort({ consultationStartTime: -1 }).limit(200).explain('executionStats');
+    assert.match(JSON.stringify(plan.queryPlanner.winningPlan), /visits_with_estimate/);
+    assert.equal(plan.executionStats.totalDocsExamined, 0); // the demo data has finished visits, but no estimates
+  });
+});

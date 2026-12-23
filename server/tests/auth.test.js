@@ -27,6 +27,15 @@ describe('Accounts and sessions', () => {
     assert.doesNotMatch(JSON.stringify((await signIn('admin')).body), /\$2[aby]\$/);
   });
 
+  test('responses are compressed, except those that carry tokens', async () => {
+    const encoding = async (path, options) =>
+      (await api.request(options?.body ? 'POST' : 'GET', path, options)).headers.get('content-encoding');
+    const [email, password] = ACCOUNTS.admin;
+    assert.ok(await encoding('/users', { as: 'admin' }));
+    assert.equal(await encoding('/auth/login', { body: { email, password } }), null);
+    assert.equal(await encoding('/auth/me', { as: 'doctor' }), null);
+  });
+
   test('all five roles can sign in', async () => {
     for (const account of ['admin', 'doctor', 'receptionist', 'labTech', 'patient']) {
       const { status, body } = await signIn(account);

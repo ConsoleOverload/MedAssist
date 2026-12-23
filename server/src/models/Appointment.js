@@ -106,7 +106,11 @@ appointmentSchema.index(
 appointmentSchema.index({ appointmentDate: 1, status: 1 });
 appointmentSchema.index({ doctorId: 1, appointmentDate: 1, status: 1 });
 appointmentSchema.index({ patientId: 1, appointmentDate: -1 });
-appointmentSchema.index({ consultationStartTime: -1 }, { sparse: true });
+// Holds only visits with an estimate, so judging accuracy never reads the whole history.
+appointmentSchema.index(
+  { consultationStartTime: -1 },
+  { name: 'visits_with_estimate', partialFilterExpression: { 'waitEstimate.shown': { $exists: true } } }
+);
 
 appointmentSchema.plugin(withRequestKey);
 

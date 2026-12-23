@@ -48,7 +48,9 @@ export const createApp = () => {
     compression({
       // Sign-in responses carry tokens, which should not share a compressed body with user input.
       // Live updates must leave at once instead of waiting in a compression buffer.
-      filter: (req, res) => !/\/(auth|events)\b/.test(req.path) && compression.filter(req, res),
+      // `originalUrl`, because routers shorten `req.path` before this runs.
+      filter: (req, res) =>
+        !/^\/api(\/v1)?\/(auth|events)\b/.test(req.originalUrl) && compression.filter(req, res),
     })
   );
   app.use(express.json({ limit: '1mb' }));

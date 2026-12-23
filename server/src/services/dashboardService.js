@@ -69,7 +69,7 @@ const getWorkloadByDoctor = async () => {
 };
 
 export const getAdminDashboard = async () => {
-  const [totalPatients, today, activeDoctors, departments, totalRevenue, workload] =
+  const [totalPatients, today, activeDoctors, departments, totalRevenue, workload, waitAccuracy] =
     await Promise.all([
       countPatients(),
       countByStatus(Appointment, { appointmentDate: dateOnlyRange() }),
@@ -77,6 +77,7 @@ export const getAdminDashboard = async () => {
       Department.countDocuments({ isActive: true }),
       sumPayments({ status: { $in: [INVOICE_STATUS.PAID, INVOICE_STATUS.PARTIALLY_PAID] } }),
       getWorkloadByDoctor(),
+      FEATURES.waitTimes ? getWaitAccuracy() : null,
     ]);
 
   return {
@@ -92,7 +93,7 @@ export const getAdminDashboard = async () => {
       totalRevenue,
     },
     workload,
-    waitAccuracy: FEATURES.waitTimes ? await getWaitAccuracy() : null,
+    waitAccuracy,
     system: {
       database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
       aiProvider: ENV.GEMINI_API_KEY ? 'Gemini' : 'Built-in',

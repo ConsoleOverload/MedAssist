@@ -123,10 +123,10 @@ export const rememberEstimate = async (appointment) => {
 };
 
 /** How far off recent estimates were, for administrators. */
-export const getWaitAccuracy = async () => {
+export const getWaitAccuracy = cached(async () => {
   const visits = await Appointment.find({
     'waitEstimate.shown': { $exists: true },
-    consultationStartTime: { $exists: true },
+    consultationStartTime: { $gt: new Date(0) },
   })
     .sort({ consultationStartTime: -1 })
     .limit(200)
@@ -139,7 +139,7 @@ export const getWaitAccuracy = async () => {
     )
   );
   return { visits: visits.length, typicalErrorMinutes: Math.round(quantile(errors, 0.5)) };
-};
+}, STATS_TTL_MS);
 
 /** The signed-in patient's own place in today's queue, or null when they are not waiting. */
 export const getMyWait = async (patientId) => {
