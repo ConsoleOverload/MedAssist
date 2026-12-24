@@ -1,7 +1,12 @@
 import { ENV } from '../config/env.js';
 import { RefreshSession } from '../models/RefreshSession.js';
 import { AppError } from '../utils/AppError.js';
-import { generateAccessToken, generateRefreshToken, verifyRefreshToken } from '../utils/token.js';
+import {
+  generateAccessToken,
+  generateRefreshToken,
+  passwordVersionOf,
+  verifyRefreshToken,
+} from '../utils/token.js';
 
 const COOKIE_NAME = 'refreshToken';
 const SESSION_MS = ENV.REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000;
@@ -27,17 +32,19 @@ const readSession = async (req) => {
 
 /** Signs a user in on this browser: sets the refresh cookie and returns an access token. */
 export const startSession = async (res, user) => {
+  const passwordVersion = passwordVersionOf(user);
   const session = await RefreshSession.create({
     userId: user._id,
+    passwordVersion,
     expiresAt: new Date(Date.now() + SESSION_MS),
   });
   const userId = user._id.toString();
   const refreshToken = generateRefreshToken({ userId, sessionId: session._id.toString() });
   res.cookie(COOKIE_NAME, refreshToken, { ...cookieOptions, maxAge: SESSION_MS });
-  return generateAccessToken({ userId, role: user.role });
+  return generateAccessToken({ userId, role: user.role, passwordVersion });
 };
 
-/** Exchanges a valid refresh cookie for the ID of its user, retiring the old cookie. */
+/** Exchanges a valid refresh cookie for { userId, passwordVersion }, retiring the old cookie. */
 export const consumeRefreshCookie = async (req) => {
   const session = await readSession(req);
   const isStale = session?.rotatedAt && Date.now() - session.rotatedAt.getTime() > ROTATION_GRACE_MS;
@@ -48,7 +55,7 @@ export const consumeRefreshCookie = async (req) => {
     session.rotatedAt = new Date();
     await session.save();
   }
-  return session.userId;
+  return session;
 };
 
 export const endSession = async (req, res) => {

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { ACCOUNTS, useTestServer } from './helpers.js';
+import { AuditLog } from '../src/models/AuditLog.js';
 import { RefreshSession } from '../src/models/RefreshSession.js';
 import { User } from '../src/models/User.js';
 
@@ -98,6 +99,61 @@ describe('Accounts and sessions', () => {
     assert.equal((await toggle()).status, 200);
     assert.equal((await api.request('GET', '/auth/me', { as: 'labTech' })).status, 401);
     assert.equal((await toggle()).status, 200);
+  });
+
+  test('changing a password signs out every other device, and only the new one works', async () => {
+    const [email, oldPassword] = ACCOUNTS.otherPatient;
+    const newPassword = 'A-Better-Secret-9';
+    const login = (password) => api.request('POST', '/auth/login', { body: { email, password } });
+    const me = (token) => api.request('GET', '/auth/me', { headers: { authorization: `Bearer ${token}` } });
+    const change = (token, body) =>
+      api.request('POST', '/auth/change-password', { headers: { authorization: `Bearer ${token}` }, body });
+
+    assert.equal((await api.request('POST', '/auth/change-password', { body: {} })).status, 401);
+    const [here, elsewhere] = [await login(oldPassword), await login(oldPassword)];
+    const token = here.body.data.accessToken;
+
+    const refusals = [
+      [{ currentPassword: 'wrong', newPassword }, 'currentPassword'],
+      [{ currentPassword: oldPassword, newPassword: oldPassword }, 'newPassword'],
+      [{ currentPassword: oldPassword, newPassword: 'short' }, 'newPassword'],
+      [{ currentPassword: { $ne: null }, newPassword }, 'currentPassword'],
+    ];
+    for (const [body, field] of refusals) {
+      const { status, body: answer } = await change(token, body);
+      assert.deepEqual([status, answer.details[0].field], [422, field]);
+    }
+    assert.equal((await me(token)).status, 200); // a refusal changes nothing
+
+    const changed = await change(token, { currentPassword: oldPassword, newPassword });
+    assert.equal(changed.status, 200);
+    assert.equal((await me(changed.body.data.accessToken)).status, 200);
+    const renewed = await api.request('POST', '/auth/refresh', { headers: { cookie: refreshCookie(changed) } });
+    assert.equal((await me(renewed.body.data.accessToken)).status, 200);
+
+    // The other device, and the token this one used before, are cut off straight away.
+    assert.equal((await me(elsewhere.body.data.accessToken)).status, 401);
+    assert.equal((await me(token)).status, 401);
+    const cookie = refreshCookie(elsewhere);
+    assert.equal((await api.request('POST', '/auth/refresh', { headers: { cookie } })).status, 401);
+
+    assert.equal((await login(oldPassword)).status, 401);
+    assert.equal((await login(newPassword)).status, 200);
+
+    const user = await User.findOne({ email });
+    const entries = await AuditLog.find({ resourceId: user._id.toString(), action: /PASSWORD/ }).lean();
+    assert.deepEqual(entries.map(({ action }) => action).sort(), ['AUTH_PASSWORD_CHANGED', 'AUTH_PASSWORD_CHANGE_FAILED']);
+    assert.doesNotMatch(JSON.stringify(entries), /Better|wrong/);
+  });
+
+  test('a session renewed at the very moment of the change does not survive it', async () => {
+    const [email, password] = ACCOUNTS.doctor;
+    const session = await api.request('POST', '/auth/login', { body: { email, password } });
+    // As if the change had happened between reading the account and storing the new session.
+    await User.updateOne({ email }, { passwordChangedAt: new Date() });
+    const headers = { cookie: refreshCookie(session) };
+    assert.equal((await api.request('POST', '/auth/refresh', { headers })).status, 401);
+    await User.updateOne({ email }, { $unset: { passwordChangedAt: '' } });
   });
 
   test('the last active administrator cannot be deactivated', async () => {

@@ -1,10 +1,17 @@
 import express from 'express';
-import { login, register, getMe, refreshToken, logout } from '../controllers/authController.js';
+import {
+  changePassword,
+  getMe,
+  login,
+  logout,
+  refreshToken,
+  register,
+} from '../controllers/authController.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticate } from '../middleware/auth.js';
-import { loginRateLimit, registerRateLimit } from '../middleware/rateLimit.js';
+import { loginRateLimit, passwordRateLimit, registerRateLimit } from '../middleware/rateLimit.js';
 import { validate } from '../middleware/validate.js';
-import { loginBody, registerBody } from '../validators/accountValidators.js';
+import { changePasswordBody, loginBody, registerBody } from '../validators/accountValidators.js';
 
 const router = express.Router();
 
@@ -18,5 +25,13 @@ router.post(
 router.post('/refresh', asyncHandler(refreshToken));
 router.post('/logout', asyncHandler(logout));
 router.get('/me', authenticate, asyncHandler(getMe));
+
+router.post(
+  '/change-password',
+  authenticate,
+  passwordRateLimit,
+  validate({ body: changePasswordBody }),
+  asyncHandler(changePassword)
+);
 
 export default router;

@@ -10,6 +10,7 @@ import { PatientSearch } from '../shared/PatientSearch.jsx';
 import { IconButton, buttonClass } from '../ui/Button.jsx';
 import { EmptyState } from '../ui/Feedback.jsx';
 import { Icon } from '../ui/Icon.jsx';
+import { ChangePasswordDialog } from './ChangePasswordDialog.jsx';
 
 const NOTIFICATION_ICONS = { lab: 'biotech', appointment: 'event', billing: 'receipt_long', clinical: 'medication' };
 
@@ -121,42 +122,58 @@ const Notifications = () => {
 
 const AccountMenu = () => {
   const { user, logout } = useAuth();
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+
   return (
-    <Popover
-      className="w-72"
-      trigger={(props) => (
-        <button
-          type="button"
-          className="flex items-center gap-2 rounded-lg p-1 pr-2 text-left hover:bg-surface-container"
-          {...props}
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-on-primary">
-            <Icon name="person" />
-          </span>
-          <span className="hidden max-w-40 truncate text-sm font-semibold md:block">{user.name}</span>
-          <Icon name="expand_more" className="hidden !text-[18px] text-outline md:block" />
-        </button>
-      )}
-    >
-      {() => (
-        <>
-          <div className="border-b border-surface-container px-4 py-3">
-            <p className="truncate font-semibold">{user.name}</p>
-            <p className="truncate text-xs text-on-surface-variant">{user.email}</p>
-            <p className="mt-2 text-xs font-semibold">{ROLE_INFO[user.role].label}</p>
-            <p className="text-xs text-on-surface-variant">{ROLE_INFO[user.role].summary}</p>
-          </div>
+    <>
+      <Popover
+        className="w-72"
+        trigger={(props) => (
           <button
             type="button"
-            onClick={logout}
-            className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold text-error hover:bg-error-container/50"
+            className="flex items-center gap-2 rounded-lg p-1 pr-2 text-left hover:bg-surface-container"
+            {...props}
           >
-            <Icon name="logout" />
-            Sign out
+            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-on-primary">
+              <Icon name="person" />
+            </span>
+            <span className="hidden max-w-40 truncate text-sm font-semibold md:block">{user.name}</span>
+            <Icon name="expand_more" className="hidden !text-[18px] text-outline md:block" />
           </button>
-        </>
-      )}
-    </Popover>
+        )}
+      >
+        {(close) => (
+          <>
+            <div className="border-b border-surface-container px-4 py-3">
+              <p className="truncate font-semibold">{user.name}</p>
+              <p className="truncate text-xs text-on-surface-variant">{user.email}</p>
+              <p className="mt-2 text-xs font-semibold">{ROLE_INFO[user.role].label}</p>
+              <p className="text-xs text-on-surface-variant">{ROLE_INFO[user.role].summary}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                close();
+                setIsChangingPassword(true);
+              }}
+              className="flex w-full items-center gap-2 border-b border-surface-container px-4 py-3 text-left text-sm font-semibold hover:bg-surface-container-low"
+            >
+              <Icon name="key" />
+              Change password
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-semibold text-error hover:bg-error-container/50"
+            >
+              <Icon name="logout" />
+              Sign out
+            </button>
+          </>
+        )}
+      </Popover>
+      {isChangingPassword && <ChangePasswordDialog onClose={() => setIsChangingPassword(false)} />}
+    </>
   );
 };
 

@@ -6,10 +6,12 @@ import { User } from '../models/User.js';
 import { recordAudit } from '../services/auditService.js';
 import { samePhoneFilter } from '../services/patientSearchService.js';
 import { nextMrn } from '../services/sequenceService.js';
-import { consumeRefreshCookie, endSession, startSession } from '../services/sessionService.js';
+import { closeUserConnections } from '../services/liveService.js';
+import { consumeRefreshCookie, endAllSessions, endSession, startSession } from '../services/sessionService.js';
 import { claimRecord } from '../services/signUpCodeService.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/response.js';
+import { passwordVersionOf } from '../utils/token.js';
 
 const profilePaths = [
   { path: 'patientProfile' },
@@ -117,10 +119,43 @@ export const getMe = async (req, res) => {
   return sendSuccess(res, user);
 };
 
+/** A problem with one field. Not a 401, which would tell the browser that the session has ended. */
+const fieldError = (field, message) => new AppError(message, 422, [{ field, message }]);
+
+/** Changes the signed-in person's password and signs them out everywhere except on this browser. */
+export const changePassword = async (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  const user = await User.findById(req.user.userId).select('+password');
+  const audit = (action, outcome) =>
+    recordAudit(req, { action, resourceType: 'User', resourceId: user._id, outcome });
+
+  if (!(await user.comparePassword(currentPassword))) {
+    await audit('AUTH_PASSWORD_CHANGE_FAILED', 'failure');
+    throw fieldError('currentPassword', 'This is not your current password.');
+  }
+  if (newPassword === currentPassword) {
+    throw fieldError('newPassword', 'Choose a password that is different from the current one.');
+  }
+
+  user.password = newPassword; // hashed by the model
+  user.passwordChangedAt = new Date();
+  await user.save();
+
+  await endAllSessions(user._id);
+  const accessToken = await startSession(res, user);
+  // Only once the answer is out, so that this browser reconnects with its new token.
+  res.once('finish', () => closeUserConnections(user._id));
+  await audit('AUTH_PASSWORD_CHANGED', 'success');
+  return sendSuccess(res, { accessToken }, 'Password changed');
+};
+
 export const refreshToken = async (req, res) => {
-  const userId = await consumeRefreshCookie(req);
-  const user = await User.findById(userId).select('role isActive').lean();
+  const { userId, passwordVersion } = await consumeRefreshCookie(req);
+  const user = await User.findById(userId).select('role isActive passwordChangedAt').lean();
   if (!user?.isActive) throw new AppError('This account is no longer active.', 401);
+  if ((passwordVersion ?? 0) !== passwordVersionOf(user)) {
+    throw new AppError('Your password was changed. Please sign in again.', 401);
+  }
   return sendSuccess(res, { accessToken: await startSession(res, user) }, 'Session renewed');
 };
 

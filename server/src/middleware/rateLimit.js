@@ -21,6 +21,13 @@ const signInLimit = {
 export const loginRateLimit = createLimiter({ ...signInLimit, skipSuccessfulRequests: true });
 export const registerRateLimit = createLimiter(signInLimit);
 
+/** Per person, and only for failures, so that a stolen session cannot be used to guess the password. */
+export const passwordRateLimit = createLimiter({
+  ...signInLimit,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => req.user.userId,
+});
+
 /** Per IP address, which a whole clinic may share, so this only stops runaway or hostile clients. */
 export const apiRateLimit = createLimiter({
   windowMs: 5 * MINUTE_MS,

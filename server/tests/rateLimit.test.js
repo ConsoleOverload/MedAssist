@@ -18,6 +18,20 @@ describe('Throttling', () => {
     assert.match(blocked.body.message, /wait 15 minutes/);
   });
 
+  test('the current password cannot be guessed from a session left open', async () => {
+    const { generateAccessToken } = await import('../src/utils/token.js');
+    const { User } = await import('../src/models/User.js');
+    const user = await User.findOne({ email: 'labtech@medassist.local' });
+    api.tokens.labTech = generateAccessToken({ userId: String(user._id), role: user.role });
+    const guess = () =>
+      api.request('POST', '/auth/change-password', {
+        as: 'labTech',
+        body: { currentPassword: 'guess', newPassword: 'LongEnough1!' },
+      });
+    for (let i = 0; i < 3; i += 1) assert.equal((await guess()).status, 422);
+    assert.equal((await guess()).status, 429);
+  });
+
   test('one person cannot request AI texts without end, and a runaway client is stopped', async () => {
     const { generateAccessToken } = await import('../src/utils/token.js');
     const { User } = await import('../src/models/User.js');

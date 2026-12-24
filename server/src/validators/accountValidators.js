@@ -18,6 +18,11 @@ export const loginBody = z.object({
   password: z.string('Password is required').min(1, 'Password is required').max(200),
 });
 
+export const changePasswordBody = z.object({
+  currentPassword: z.string('Enter your current password').min(1, 'Enter your current password').max(200),
+  newPassword,
+});
+
 export const registerBody = z.object({
   name: text('Full name', 120),
   email,

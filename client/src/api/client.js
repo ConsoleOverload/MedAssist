@@ -94,7 +94,9 @@ const sendSignedIn = async (path, options) => {
   let response = await send(path, options);
 
   if (response.status === 401 && usedToken && !path.startsWith('/auth/log')) {
-    if (await renewSession()) response = await send(path, options);
+    // Another tab, or a changed password, may have replaced the token in the meantime.
+    const isReplaced = tokenStore.get() && tokenStore.get() !== usedToken;
+    if (isReplaced || (await renewSession())) response = await send(path, options);
     if (response.status === 401) {
       tokenStore.clear();
       onSessionExpired();

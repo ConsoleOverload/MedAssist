@@ -3,6 +3,12 @@ import { ENV } from '../config/env.js';
 
 const ALGORITHM = 'HS256';
 
+/**
+ * Changes whenever the password does. Tokens and sessions carry it, so everything handed out under
+ * an older password stops working at once.
+ */
+export const passwordVersionOf = (user) => user.passwordChangedAt?.getTime() ?? 0;
+
 export const generateAccessToken = (payload) =>
   jwt.sign(payload, ENV.JWT_SECRET, { expiresIn: ENV.JWT_EXPIRES_IN, algorithm: ALGORITHM });
 

@@ -66,7 +66,8 @@ again in `server/src/utils/money.js`). Changing the currency does not convert am
 
 ### Demo accounts
 
-Created by the seed, and offered as buttons on the sign-in page in development only.
+Created by the seed, and offered as buttons on the sign-in page in development only. Never leave these
+passwords in place on a site that others can reach: they are public.
 
 | Role | Email | Password |
 | :--- | :--- | :--- |
@@ -120,6 +121,8 @@ and `total`; failed validation adds `details` with one message per field.
 - **Roles.** Each route asks for a named permission from `permissions.js`. The account is re-read on every request, so
   deactivating someone takes effect at once, and a deactivated doctor can no longer be booked. The last
   active administrator cannot be deactivated.
+- **Passwords.** Everyone can change their own, from the menu under their name. That signs out all their
+  other devices at once. There is no way yet to recover a forgotten password.
 - **Accounts.** Public sign-up creates patients only. Administrators create staff.
 - **Signed visits.** Once a visit is signed, no medicine or AI summary can be added to it. Notes change only
   as an amendment with a reason.

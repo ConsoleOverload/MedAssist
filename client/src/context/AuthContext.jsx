@@ -44,6 +44,11 @@ export const AuthProvider = ({ children }) => {
   );
   const register = useCallback(async (details) => signIn(await authApi.register(details)), [signIn]);
 
+  /** The server signs out every other device and gives this one a new token. */
+  const changePassword = useCallback(async (passwords) => {
+    tokenStore.set((await authApi.changePassword(passwords)).accessToken);
+  }, []);
+
   const logout = useCallback(async () => {
     await authApi.logout().catch(() => {}); // sign out here even if the server is unreachable
     tokenStore.clear();
@@ -52,8 +57,8 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, connectionError, hasExpired, retry: restore, login, register, logout }),
-    [user, loading, connectionError, hasExpired, restore, login, register, logout]
+    () => ({ user, loading, connectionError, hasExpired, retry: restore, login, register, changePassword, logout }),
+    [user, loading, connectionError, hasExpired, restore, login, register, changePassword, logout]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
