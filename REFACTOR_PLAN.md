@@ -1,0 +1,84 @@
+# Refactor plan: `refactor/medassist-v2`
+
+Working checklist. Line numbers refer to the starting commit, `7273e69`.
+
+## Baseline
+
+| Measure | Value |
+| :--- | :--- |
+| Tracked files | 232 |
+| TypeScript files, configs or direct packages | 0 (removed in an earlier refactor) |
+| Direct dependencies | 6 root, 12 server, 9 client |
+| Tests | 100 pass (90 server, 10 client); lint clean; 0 known vulnerabilities |
+| First JavaScript file | 225.6 kB (74.3 kB compressed), libraries and app code in one file |
+| Doctor area | 70.0 kB (23.5 kB compressed) in one file |
+| Icon font | 1,115 kB for about 90 icons |
+
+## Phase 2: JavaScript only, and one place per thing
+
+- [ ] Confirm no `.ts`, `.tsx`, `.d.ts`, `tsconfig*`, `tsc` or direct TypeScript package
+- [ ] Remove the `components/ui/index.js` barrel; import each component from its own file
+- [ ] Rename `api/index.js` and `constants/index.js`, which hold real code, so no `index.js` looks like a barrel
+
+`@types/*` entries that remain in `package-lock.json` belong to Mongoose, Vite's React plugin and ESLint.
+They cannot be removed without removing those packages. Nothing in this repository uses them.
+
+## Phase 3: backend
+
+Security and clinical integrity
+- [ ] `prescriptionController.js:99`, `labController.js:59`: `doctorId` from the request decides who ordered. Use the signed-in doctor only
+- [ ] `prescriptionController.js:101`: prescriptions can be added to a signed visit, or another doctor's. Require the doctor's own unsigned visit
+- [ ] `encounterController.js:141-173`: an AI summary can be created or approved after signing, including when the visit is signed while the text is being generated. Check and write in one step
+- [ ] `encounterController.js:16-139`, `appointmentController.js:199`: a doctor can write to, sign or move another doctor's visit. Make these own-only and say so in `permissions.js`; reading stays clinic-wide
+- [ ] `userController.js:93`: deactivating a doctor's account leaves them bookable. Update the doctor record too
+- [ ] `env.js:48`: a missing `AUDIT_SEAL_KEY` silently turns sealing off in production. Refuse to start
+- [ ] `patientRoutes.js:58`: the pre-visit summary borrows the "write notes" permission. Give it its own
+
+Data
+- [ ] `billingController.js:52`, `labController.js:58`: linked visits are not checked against the patient
+- [ ] `authController.js:68`: sign-up makes a second record for someone the clinic already knows. Refuse, and let reception hand out a one-time code that links the account to the existing record
+- [ ] `patientController.js:56`: sending the registration form twice at once can create two patients
+- [ ] `schedulingService.js:137`: a walk-in at 23:59 gets a visit that ends when it starts
+- [ ] `billingController.js:21`: money is rounded as decimals. Calculate in whole paise
+- [ ] `aiService.js:39`: the summary claims "on room air" and leaves out temperature, weight, height and BMI
+- [ ] `Patient.js` address: country defaults to USA
+
+Speed and robustness
+- [ ] `missedCareService.js:76`: loads every later appointment, with no date limit
+- [ ] `patientController.js:215`: "more history" can be wrong when a page is exactly full
+- [ ] `encounterController.js:24`: loads whole patient records where a few fields are used
+- [ ] `index.js`: no handling of unhandled rejections or a busy port; shutdown can hang
+- [ ] `db.js`: connection pool left at 100
+- [ ] No general rate limit; the paid AI endpoints can be called without limit
+- [ ] A malformed ID in the address answers 422; use 400
+
+## Phase 4: frontend
+
+- [ ] `api/client.js:97`: when a session ends, live updates retry forever and nobody is asked to sign in
+- [ ] `api/client.js:40`: requests have no time limit and are never cancelled
+- [ ] `useAction.js:14`: while one row is saving, a click on another row is silently ignored
+- [ ] `MyWaitCard.jsx:14`: state set during render
+- [ ] `EncounterEditor.jsx:193`: guard against printing an empty sheet
+- [ ] `AiSummary.jsx`: offers approval after signing; remind before signing instead
+- [ ] Invoice form adds up decimals; calculate in whole paise
+- [ ] Load only the icons in use; separate library code from app code; load the visit screen on demand
+- [ ] Admin: no trends. Add visits and payments for the last 14 days
+- [ ] Patient: show the amount due, not only the number of bills
+- [ ] Lab: six-stage bar with live counts
+- [ ] Design: 4-6 px controls, 8 px panels, hairlines instead of shadows, square tags instead of pills, compact figures instead of large cards, role and date in the top bar, `/` to search
+
+## Phase 5: verification
+
+- [ ] Tests for every backend fix; lint; build; audit
+- [ ] All five roles in a real browser, desktop and phone, with a clean console
+- [ ] Bundle sizes and server memory, before and after
+- [ ] Commit authorship
+
+## Looked at and left alone
+
+- `EncounterEditor.jsx` "last prescription goes stale": it does not. That shortcut skips prescriptions from the open visit, and issuing one is the only thing that changes there.
+- `schedulingService.js` "walk-in on a future date": cannot happen through the API, which always uses today. The unused date argument goes, so it cannot start to.
+- `maxPatientsPerDay` is stored but not enforced, and no screen sets it. Enforcing the default of 16 would refuse bookings the clinic accepts today.
+- A unique index on phone numbers: families share phones, and existing duplicates would stop it from building.
+- Stored amounts stay in rupees with two decimals. Converting them would rewrite every invoice for no gain in accuracy.
+- The stored lab stage `processing` keeps its name; it is shown as "In processing".
