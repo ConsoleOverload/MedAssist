@@ -3,7 +3,7 @@ import {
   ACTIVE_APPOINTMENT_STATUSES,
   APPOINTMENT_STATUS,
   APPOINTMENT_STATUSES,
-} from '../constants/index.js';
+} from '../constants/domain.js';
 import { withRequestKey } from '../services/createOnce.js';
 
 const appointmentSchema = new mongoose.Schema(

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { SERVICE_CATEGORIES } from '../constants/index.js';
+import { SERVICE_CATEGORIES } from '../constants/domain.js';
 
 const clinicServiceSchema = new mongoose.Schema(
   {

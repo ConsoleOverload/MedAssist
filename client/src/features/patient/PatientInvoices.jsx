@@ -1,7 +1,11 @@
 import { useState } from 'react';
-import { billingApi } from '../../api/index.js';
+import { billingApi } from '../../api/endpoints.js';
 import { InvoicePrintModal } from '../../components/print/InvoicePrintModal.jsx';
-import { Button, Card, DataTable, PageHeader, StatusPill } from '../../components/ui/index.js';
+import { StatusPill } from '../../components/ui/Badge.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { DataTable } from '../../components/ui/DataTable.jsx';
+import { PageHeader } from '../../components/ui/Page.jsx';
 import { INVOICE_STATUS } from '../../constants/status.js';
 import { useApi } from '../../hooks/useApi.js';
 import { formatDate, money } from '../../utils/format.js';

@@ -6,7 +6,7 @@ import {
   LAB_STATUS,
   ROLES,
   SIGNED_ENCOUNTER_STATUSES,
-} from '../constants/index.js';
+} from '../constants/domain.js';
 import { withDoctor, withPatient } from '../constants/projections.js';
 import { Appointment } from '../models/Appointment.js';
 import { Doctor } from '../models/Doctor.js';

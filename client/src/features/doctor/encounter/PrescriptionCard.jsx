@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { AllergyTags } from '../../../components/shared/PatientIdentity.jsx';
 import { SuggestBox } from '../../../components/shared/SuggestBox.jsx';
-import { Button, Card, Textarea } from '../../../components/ui/index.js';
+import { Button } from '../../../components/ui/Button.jsx';
+import { Card } from '../../../components/ui/Card.jsx';
+import { Textarea } from '../../../components/ui/Form.jsx';
 import { STARTER_MEDICINES } from '../../../constants/medicines.js';
 import { matchedBrand, searchMedicines } from '../../../utils/clinicalSearch.js';
 import { formatDate, formatDateTime } from '../../../utils/format.js';

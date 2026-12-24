@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { encounterApi, labApi, prescriptionApi } from '../../../api/index.js';
+import { encounterApi, labApi, prescriptionApi } from '../../../api/endpoints.js';
 import { PrescriptionPrintModal } from '../../../components/print/PrescriptionPrintModal.jsx';
-import {
-  Alert,
-  Button,
-  Card,
-  ConfirmDialog,
-  Input,
-  PageHeader,
-  StatusPill,
-} from '../../../components/ui/index.js';
+import { StatusPill } from '../../../components/ui/Badge.jsx';
+import { Button } from '../../../components/ui/Button.jsx';
+import { Card } from '../../../components/ui/Card.jsx';
+import { Alert } from '../../../components/ui/Feedback.jsx';
+import { Input } from '../../../components/ui/Form.jsx';
+import { ConfirmDialog } from '../../../components/ui/Modal.jsx';
+import { PageHeader } from '../../../components/ui/Page.jsx';
 import { ENCOUNTER_STATUS } from '../../../constants/status.js';
 import { useAction } from '../../../hooks/useAction.js';
 import { useApi } from '../../../hooks/useApi.js';

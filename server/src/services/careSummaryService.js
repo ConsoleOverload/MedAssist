@@ -1,4 +1,4 @@
-import { AI_SUMMARY_STATUS, LAB_STATUS, SIGNED_ENCOUNTER_STATUSES } from '../constants/index.js';
+import { AI_SUMMARY_STATUS, LAB_STATUS, SIGNED_ENCOUNTER_STATUSES } from '../constants/domain.js';
 import { Encounter } from '../models/Encounter.js';
 import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
 import { Patient } from '../models/Patient.js';

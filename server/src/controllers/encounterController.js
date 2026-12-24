@@ -1,4 +1,4 @@
-import { AI_SUMMARY_STATUS, APPOINTMENT_STATUS, ENCOUNTER_STATUS } from '../constants/index.js';
+import { AI_SUMMARY_STATUS, APPOINTMENT_STATUS, ENCOUNTER_STATUS } from '../constants/domain.js';
 import { withDoctor, withName } from '../constants/projections.js';
 import { Appointment } from '../models/Appointment.js';
 import { Encounter } from '../models/Encounter.js';

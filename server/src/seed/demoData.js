@@ -1,4 +1,4 @@
-import { AI_SUMMARY_STATUS } from '../constants/index.js';
+import { AI_SUMMARY_STATUS } from '../constants/domain.js';
 import { User } from '../models/User.js';
 import { Department } from '../models/Department.js';
 import { ClinicService } from '../models/ClinicService.js';

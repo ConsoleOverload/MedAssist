@@ -1,5 +1,8 @@
-import { attentionApi, dashboardApi } from '../../api/index.js';
-import { Badge, Card, DataTable, PageHeader, StatCard } from '../../components/ui/index.js';
+import { attentionApi, dashboardApi } from '../../api/endpoints.js';
+import { Badge } from '../../components/ui/Badge.jsx';
+import { Card, StatCard } from '../../components/ui/Card.jsx';
+import { DataTable } from '../../components/ui/DataTable.jsx';
+import { PageHeader } from '../../components/ui/Page.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { useFeatures } from '../../hooks/useFeatures.js';
 import { doctorName, money } from '../../utils/format.js';

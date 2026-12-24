@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { ENV } from '../config/env.js';
-import { ACTIVE_APPOINTMENT_STATUSES } from '../constants/index.js';
+import { ACTIVE_APPOINTMENT_STATUSES } from '../constants/domain.js';
 import { Appointment } from '../models/Appointment.js';
 import { Patient } from '../models/Patient.js';
 

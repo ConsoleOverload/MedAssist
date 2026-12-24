@@ -1,5 +1,7 @@
-import { dashboardApi, patientApi } from '../../../api/index.js';
-import { AsyncContent, Card, EmptyState, PageHeader, Skeleton } from '../../../components/ui/index.js';
+import { dashboardApi, patientApi } from '../../../api/endpoints.js';
+import { Card } from '../../../components/ui/Card.jsx';
+import { AsyncContent, EmptyState, Skeleton } from '../../../components/ui/Feedback.jsx';
+import { PageHeader } from '../../../components/ui/Page.jsx';
 import { LOCALE } from '../../../constants/clinic.js';
 import { useAuth } from '../../../context/AuthContext.jsx';
 import { useApi } from '../../../hooks/useApi.js';

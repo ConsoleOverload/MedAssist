@@ -1,4 +1,4 @@
-import { INVOICE_STATUS, ROLES } from '../constants/index.js';
+import { INVOICE_STATUS, ROLES } from '../constants/domain.js';
 import { PATIENT_BILLING, withName, withPatient } from '../constants/projections.js';
 import { Invoice } from '../models/Invoice.js';
 import { Patient } from '../models/Patient.js';

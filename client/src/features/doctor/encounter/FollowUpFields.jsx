@@ -1,4 +1,5 @@
-import { ChoiceChips, Input } from '../../../components/ui/index.js';
+import { ChoiceChips } from '../../../components/ui/ChoiceChips.jsx';
+import { Input } from '../../../components/ui/Form.jsx';
 import { formatDay, todayISO } from '../../../utils/format.js';
 
 const inDays = (days) => {

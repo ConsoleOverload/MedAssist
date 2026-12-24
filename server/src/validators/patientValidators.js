@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BLOOD_GROUPS, GENDERS } from '../constants/index.js';
+import { BLOOD_GROUPS, GENDERS } from '../constants/domain.js';
 import { dateOfBirth, email, listQuery, notes, oneOf, optional, optionalText, text } from './common.js';
 
 const tagList = (label) => z.array(text(label, 120)).max(50).optional();

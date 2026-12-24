@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/layout/AppShell.jsx';
 import { ErrorBoundary } from './components/layout/ErrorBoundary.jsx';
 import { RequireAuth, RequireRole } from './components/layout/ProtectedRoute.jsx';
-import { PageLoader } from './components/ui/index.js';
+import { PageLoader } from './components/ui/Feedback.jsx';
 import { AREA_ROLES, ROLE_HOME_PATHS } from './constants/roles.js';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import { NotificationProvider } from './context/NotificationContext.jsx';

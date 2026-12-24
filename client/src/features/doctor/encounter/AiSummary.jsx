@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button, Textarea } from '../../../components/ui/index.js';
+import { Button } from '../../../components/ui/Button.jsx';
+import { Textarea } from '../../../components/ui/Form.jsx';
 
 /** An AI-drafted visit summary that stays a draft until the clinician has read and approved it. */
 export const AiSummary = ({ summary, isSigned, isBusy, busy, onGenerate, onApprove }) => {

@@ -1,4 +1,4 @@
-import { Icon } from '../../../components/ui/index.js';
+import { Icon } from '../../../components/ui/Icon.jsx';
 
 /** An optional part of the visit, closed until it is needed. `status` says what is inside. */
 export const MoreSection = ({ icon, title, status, defaultOpen = false, children }) => (

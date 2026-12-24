@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { billingApi } from '../../api/index.js';
-import { Button, Input, Modal, Select } from '../../components/ui/index.js';
+import { billingApi } from '../../api/endpoints.js';
+import { Button } from '../../components/ui/Button.jsx';
+import { Input, Select } from '../../components/ui/Form.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
 import { useAction } from '../../hooks/useAction.js';
 import { useRequestId } from '../../hooks/useRequestId.js';
 import { fullName, money } from '../../utils/format.js';

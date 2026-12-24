@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { adminApi } from '../../api/index.js';
-import { Card, DataTable, Input, PageHeader, Select, StatusPill } from '../../components/ui/index.js';
+import { adminApi } from '../../api/endpoints.js';
+import { StatusPill } from '../../components/ui/Badge.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { DataTable } from '../../components/ui/DataTable.jsx';
+import { Input, Select } from '../../components/ui/Form.jsx';
+import { PageHeader } from '../../components/ui/Page.jsx';
 import { ROLE_LABELS } from '../../constants/roles.js';
 import { AUDIT_OUTCOME, toOptions } from '../../constants/status.js';
 import { useApi } from '../../hooks/useApi.js';

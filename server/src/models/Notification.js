@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { NOTIFICATION_TYPES } from '../constants/index.js';
+import { NOTIFICATION_TYPES } from '../constants/domain.js';
 
 const notificationSchema = new mongoose.Schema(
   {

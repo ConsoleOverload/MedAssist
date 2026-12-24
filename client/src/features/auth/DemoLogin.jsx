@@ -1,4 +1,4 @@
-import { Icon } from '../../components/ui/index.js';
+import { Icon } from '../../components/ui/Icon.jsx';
 import { ROLE_INFO } from '../../constants/roles.js';
 import { DEMO_ACCOUNTS } from './demoAccounts.js';
 

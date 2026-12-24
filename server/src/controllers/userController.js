@@ -1,4 +1,4 @@
-import { ROLES, STAFF_ROLES } from '../constants/index.js';
+import { ROLES, STAFF_ROLES } from '../constants/domain.js';
 import { PERMISSIONS } from '../constants/permissions.js';
 import { Doctor } from '../models/Doctor.js';
 import { User } from '../models/User.js';

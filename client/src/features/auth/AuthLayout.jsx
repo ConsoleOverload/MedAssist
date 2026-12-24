@@ -1,4 +1,4 @@
-import { Icon } from '../../components/ui/index.js';
+import { Icon } from '../../components/ui/Icon.jsx';
 
 export const AuthLayout = ({ title, description, children, footer }) => (
   <main className="flex min-h-dvh flex-col items-center justify-center px-4 py-10">

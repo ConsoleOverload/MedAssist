@@ -1,4 +1,5 @@
-import { Alert, Icon } from '../../../components/ui/index.js';
+import { Alert } from '../../../components/ui/Feedback.jsx';
+import { Icon } from '../../../components/ui/Icon.jsx';
 
 /**
  * Result of the prescribing check for one useApi() request. It only ever informs: nothing here

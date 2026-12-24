@@ -1,4 +1,4 @@
-import { LAB_STATUS, ROLES } from '../constants/index.js';
+import { LAB_STATUS, ROLES } from '../constants/domain.js';
 import { withDoctor, withName, withPatient } from '../constants/projections.js';
 import { Doctor } from '../models/Doctor.js';
 import { LaboratoryOrder } from '../models/LaboratoryOrder.js';

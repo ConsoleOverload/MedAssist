@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { appointmentApi, catalogApi, patientApi } from '../../api/index.js';
+import { appointmentApi, catalogApi, patientApi } from '../../api/endpoints.js';
 import { PatientPicker } from '../../components/shared/PatientPicker.jsx';
 import { SlotPicker } from '../../components/shared/SlotPicker.jsx';
-import { Button, Card, Input, PageHeader, Select } from '../../components/ui/index.js';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { Input, Select } from '../../components/ui/Form.jsx';
+import { PageHeader } from '../../components/ui/Page.jsx';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
 import { useRequestId } from '../../hooks/useRequestId.js';

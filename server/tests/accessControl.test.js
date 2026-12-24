@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { useTestServer } from './helpers.js';
-import { ALL_ROLES } from '../src/constants/index.js';
+import { ALL_ROLES } from '../src/constants/domain.js';
 import { PERMISSIONS, isAllowed } from '../src/constants/permissions.js';
 import { AuditLog } from '../src/models/AuditLog.js';
 import { Encounter } from '../src/models/Encounter.js';

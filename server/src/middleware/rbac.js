@@ -1,4 +1,4 @@
-import { ROLES } from '../constants/index.js';
+import { ROLES } from '../constants/domain.js';
 import { PERMISSIONS, isAllowed } from '../constants/permissions.js';
 import { AppError } from '../utils/AppError.js';
 

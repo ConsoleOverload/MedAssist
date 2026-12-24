@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom';
-import { dashboardApi } from '../../api/index.js';
-import { AsyncContent, Card, EmptyState, PageHeader, StatCard, StatusPill, buttonClass } from '../../components/ui/index.js';
+import { dashboardApi } from '../../api/endpoints.js';
+import { StatusPill } from '../../components/ui/Badge.jsx';
+import { buttonClass } from '../../components/ui/Button.jsx';
+import { Card, StatCard } from '../../components/ui/Card.jsx';
+import { AsyncContent, EmptyState } from '../../components/ui/Feedback.jsx';
+import { PageHeader } from '../../components/ui/Page.jsx';
 import { APPOINTMENT_STATUS } from '../../constants/status.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';

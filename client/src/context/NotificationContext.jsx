@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo } from 'react';
-import { notificationApi } from '../api/index.js';
+import { notificationApi } from '../api/endpoints.js';
 import { useApi } from '../hooks/useApi.js';
 import { useLiveUpdates } from '../hooks/useLiveUpdates.js';
 import { useAuth } from './AuthContext.jsx';

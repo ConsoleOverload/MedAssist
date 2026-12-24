@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { patientApi } from '../../api/index.js';
+import { patientApi } from '../../api/endpoints.js';
 import { AllergyTags, PatientCell } from '../../components/shared/PatientIdentity.jsx';
-import { Button, Card, DataTable, Input, PageHeader } from '../../components/ui/index.js';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { DataTable } from '../../components/ui/DataTable.jsx';
+import { Input } from '../../components/ui/Form.jsx';
+import { PageHeader } from '../../components/ui/Page.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { formatDay } from '../../utils/format.js';

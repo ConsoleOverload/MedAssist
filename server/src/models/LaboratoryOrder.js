@@ -5,7 +5,7 @@ import {
   LAB_PRIORITIES,
   LAB_STATUS,
   LAB_STATUSES,
-} from '../constants/index.js';
+} from '../constants/domain.js';
 import { withRequestKey } from '../services/createOnce.js';
 
 const testResultParameterSchema = new mongoose.Schema({

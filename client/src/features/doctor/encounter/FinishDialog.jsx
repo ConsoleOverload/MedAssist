@@ -1,4 +1,6 @@
-import { Alert, Button, Modal } from '../../../components/ui/index.js';
+import { Button } from '../../../components/ui/Button.jsx';
+import { Alert } from '../../../components/ui/Feedback.jsx';
+import { Modal } from '../../../components/ui/Modal.jsx';
 import { formatDay, fullName } from '../../../utils/format.js';
 import { SafetyNotice } from './SafetyNotice.jsx';
 

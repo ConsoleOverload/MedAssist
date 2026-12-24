@@ -1,6 +1,6 @@
 // Shared populate options, so each screen loads only the patient fields it needs.
 
-import { ROLES } from './index.js';
+import { ROLES } from './domain.js';
 
 export const PATIENT_SUMMARY = 'firstName lastName mrn dateOfBirth gender phone';
 export const PATIENT_CLINICAL = `${PATIENT_SUMMARY} bloodGroup allergies medicalHistory`;

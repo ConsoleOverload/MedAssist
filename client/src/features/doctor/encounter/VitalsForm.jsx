@@ -1,4 +1,4 @@
-import { Input } from '../../../components/ui/index.js';
+import { Input } from '../../../components/ui/Form.jsx';
 import { VITAL_FIELDS } from './vitalFields.js';
 
 const bodyMassIndex = (weightKg, heightCm) => {

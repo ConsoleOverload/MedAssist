@@ -1,4 +1,4 @@
-import { AI_SUMMARY_STATUS, ROLES, SIGNED_ENCOUNTER_STATUSES } from '../constants/index.js';
+import { AI_SUMMARY_STATUS, ROLES, SIGNED_ENCOUNTER_STATUSES } from '../constants/domain.js';
 import {
   HIDDEN_FROM_RECEPTION,
   patientFieldsFor,

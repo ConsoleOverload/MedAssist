@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { adminApi, catalogApi } from '../../api/index.js';
-import { Alert, Button, Input, Modal, Select } from '../../components/ui/index.js';
+import { adminApi, catalogApi } from '../../api/endpoints.js';
+import { Button } from '../../components/ui/Button.jsx';
+import { Alert } from '../../components/ui/Feedback.jsx';
+import { Input, Select } from '../../components/ui/Form.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
 import { ROLES } from '../../constants/roles.js';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';

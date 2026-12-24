@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { encounterApi } from '../../../api/index.js';
-import { ErrorState, Skeleton } from '../../../components/ui/index.js';
+import { encounterApi } from '../../../api/endpoints.js';
+import { ErrorState, Skeleton } from '../../../components/ui/Feedback.jsx';
 import { useApi } from '../../../hooks/useApi.js';
 import { EncounterEditor } from './EncounterEditor.jsx';
 

@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { labApi } from '../../../api/index.js';
-import { Button, Input, Select, StatusPill } from '../../../components/ui/index.js';
+import { labApi } from '../../../api/endpoints.js';
+import { StatusPill } from '../../../components/ui/Badge.jsx';
+import { Button } from '../../../components/ui/Button.jsx';
+import { Input, Select } from '../../../components/ui/Form.jsx';
 import { LAB_TESTS } from '../../../constants/clinical.js';
 import { LAB_PRIORITY, LAB_STATUS, toOptions } from '../../../constants/status.js';
 import { useAction } from '../../../hooks/useAction.js';

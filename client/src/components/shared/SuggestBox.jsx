@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { useId, useState } from 'react';
-import { Field, Icon } from '../ui/index.js';
+import { Field } from '../ui/Form.jsx';
+import { Icon } from '../ui/Icon.jsx';
 
 /**
  * Type a few letters, then tap a suggestion. Whatever is typed can always be used as it is, so

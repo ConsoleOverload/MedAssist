@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { authApi } from '../api/index.js';
+import { authApi } from '../api/endpoints.js';
 import { setSessionExpiredHandler, tokenStore } from '../api/client.js';
 
 const AuthContext = createContext(null);

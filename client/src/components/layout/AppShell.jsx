@@ -2,7 +2,7 @@ import clsx from 'clsx';
 import { Suspense, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { PageLoader } from '../ui/index.js';
+import { PageLoader } from '../ui/Feedback.jsx';
 import { ErrorBoundary } from './ErrorBoundary.jsx';
 import { Sidebar } from './Sidebar.jsx';
 import { SignInAgainDialog } from './SignInAgainDialog.jsx';

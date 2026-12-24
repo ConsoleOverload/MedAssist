@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { appointmentApi } from '../../api/index.js';
-import { Icon } from '../../components/ui/index.js';
+import { appointmentApi } from '../../api/endpoints.js';
+import { Icon } from '../../components/ui/Icon.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { useFeatures } from '../../hooks/useFeatures.js';
 import { describeWait } from '../../utils/wait.js';

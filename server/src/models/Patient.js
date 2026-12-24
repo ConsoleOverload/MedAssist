@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { BLOOD_GROUPS, GENDERS } from '../constants/index.js';
+import { BLOOD_GROUPS, GENDERS } from '../constants/domain.js';
 import { buildSearchKeys } from '../services/patientSearchService.js';
 
 const patientSchema = new mongoose.Schema(

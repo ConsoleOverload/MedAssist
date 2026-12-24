@@ -1,7 +1,13 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { appointmentApi } from '../../api/index.js';
-import { Button, Card, ConfirmDialog, DataTable, Input, PageHeader, StatusPill } from '../../components/ui/index.js';
+import { appointmentApi } from '../../api/endpoints.js';
+import { StatusPill } from '../../components/ui/Badge.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { DataTable } from '../../components/ui/DataTable.jsx';
+import { Input } from '../../components/ui/Form.jsx';
+import { ConfirmDialog } from '../../components/ui/Modal.jsx';
+import { PageHeader } from '../../components/ui/Page.jsx';
 import { APPOINTMENT_STATUS } from '../../constants/status.js';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';

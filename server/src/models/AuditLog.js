@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { AUDIT_OUTCOMES } from '../constants/index.js';
+import { AUDIT_OUTCOMES } from '../constants/domain.js';
 import { appendOnly } from './appendOnly.js';
 
 const auditLogSchema = new mongoose.Schema(

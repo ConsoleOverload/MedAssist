@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { LAB_FLAG } from '../../constants/status.js';
-import { StatusPill } from '../ui/index.js';
+import { StatusPill } from '../ui/Badge.jsx';
 
 /** Test results with their flags. Used on screen and on the printed report. */
 export const LabResultsTable = ({ results = [] }) => (

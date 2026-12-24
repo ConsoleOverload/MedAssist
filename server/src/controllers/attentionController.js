@@ -1,5 +1,5 @@
 import { FEATURES } from '../config/features.js';
-import { SIGNED_ENCOUNTER_STATUSES } from '../constants/index.js';
+import { SIGNED_ENCOUNTER_STATUSES } from '../constants/domain.js';
 import { Encounter } from '../models/Encounter.js';
 import { recordAudit } from '../services/auditService.js';
 import { getNeedsAttention, settleFollowUp } from '../services/missedCareService.js';

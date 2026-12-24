@@ -1,5 +1,7 @@
-import { catalogApi } from '../../api/index.js';
-import { Button, Input, Modal } from '../../components/ui/index.js';
+import { catalogApi } from '../../api/endpoints.js';
+import { Button } from '../../components/ui/Button.jsx';
+import { Input } from '../../components/ui/Form.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
 import { useAction } from '../../hooks/useAction.js';
 import { required, useForm } from '../../hooks/useForm.js';
 

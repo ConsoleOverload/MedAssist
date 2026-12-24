@@ -1,4 +1,4 @@
-import { ROLES } from '../constants/index.js';
+import { ROLES } from '../constants/domain.js';
 
 // Tells open browsers that something changed, so they do not have to keep asking. Messages carry
 // only a topic name such as "queue": each browser then fetches what its user is allowed to see.

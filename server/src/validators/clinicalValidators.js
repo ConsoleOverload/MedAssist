@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LAB_CATEGORIES, LAB_FLAGS, LAB_PRIORITIES, LAB_STATUSES } from '../constants/index.js';
+import { LAB_CATEGORIES, LAB_FLAGS, LAB_PRIORITIES, LAB_STATUSES } from '../constants/domain.js';
 import {
   calendarDate,
   listQuery,

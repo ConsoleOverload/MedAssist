@@ -4,7 +4,7 @@ import {
   AI_SUMMARY_STATUSES,
   ENCOUNTER_STATUS,
   ENCOUNTER_STATUSES,
-} from '../constants/index.js';
+} from '../constants/domain.js';
 
 const encounterSchema = new mongoose.Schema(
   {

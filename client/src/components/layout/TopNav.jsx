@@ -6,7 +6,9 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useNotifications } from '../../context/NotificationContext.jsx';
 import { formatDateTime } from '../../utils/format.js';
 import { PatientSearch } from '../shared/PatientSearch.jsx';
-import { EmptyState, Icon, IconButton, buttonClass } from '../ui/index.js';
+import { IconButton, buttonClass } from '../ui/Button.jsx';
+import { EmptyState } from '../ui/Feedback.jsx';
+import { Icon } from '../ui/Icon.jsx';
 
 const NOTIFICATION_ICONS = { lab: 'biotech', appointment: 'event', billing: 'receipt_long', clinical: 'medication' };
 

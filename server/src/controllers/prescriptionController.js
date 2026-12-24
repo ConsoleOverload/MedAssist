@@ -1,5 +1,5 @@
 import { FEATURES } from '../config/features.js';
-import { ENCOUNTER_STATUS, ROLES } from '../constants/index.js';
+import { ENCOUNTER_STATUS, ROLES } from '../constants/domain.js';
 import { PATIENT_CLINICAL, withDoctor, withPatient } from '../constants/projections.js';
 import { Encounter } from '../models/Encounter.js';
 import { Patient } from '../models/Patient.js';

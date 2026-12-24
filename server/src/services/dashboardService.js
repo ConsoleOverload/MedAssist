@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import { ENV } from '../config/env.js';
 import { FEATURES } from '../config/features.js';
-import { APPOINTMENT_STATUS, INVOICE_STATUS, LAB_STATUS } from '../constants/index.js';
+import { APPOINTMENT_STATUS, INVOICE_STATUS, LAB_STATUS } from '../constants/domain.js';
 import { PATIENT_CLINICAL, withDoctor, withPatient } from '../constants/projections.js';
 import { Appointment } from '../models/Appointment.js';
 import { Department } from '../models/Department.js';

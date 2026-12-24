@@ -1,7 +1,13 @@
 import { useState } from 'react';
-import { prescriptionApi } from '../../api/index.js';
+import { prescriptionApi } from '../../api/endpoints.js';
 import { PrescriptionPrintModal } from '../../components/print/PrescriptionPrintModal.jsx';
-import { AsyncContent, Button, Card, EmptyState, Icon, PageHeader, Pagination, Skeleton, StatusPill } from '../../components/ui/index.js';
+import { StatusPill } from '../../components/ui/Badge.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { Pagination } from '../../components/ui/DataTable.jsx';
+import { AsyncContent, EmptyState, Skeleton } from '../../components/ui/Feedback.jsx';
+import { Icon } from '../../components/ui/Icon.jsx';
+import { PageHeader } from '../../components/ui/Page.jsx';
 import { PRESCRIPTION_STATUS } from '../../constants/status.js';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';

@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useId } from 'react';
-import { Icon } from '../../components/ui/index.js';
+import { Icon } from '../../components/ui/Icon.jsx';
 import { ROLE_INFO, STAFF_ROLES } from '../../constants/roles.js';
 
 /** Choosing a role by what the person will do, not just by its name. */

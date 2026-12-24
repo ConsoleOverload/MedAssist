@@ -1,6 +1,9 @@
-import { patientApi } from '../../api/index.js';
+import { patientApi } from '../../api/endpoints.js';
 import { AllergyTags } from '../../components/shared/PatientIdentity.jsx';
-import { AsyncContent, EmptyState, Icon, Modal, Skeleton, StatusPill } from '../../components/ui/index.js';
+import { StatusPill } from '../../components/ui/Badge.jsx';
+import { AsyncContent, EmptyState, Skeleton } from '../../components/ui/Feedback.jsx';
+import { Icon } from '../../components/ui/Icon.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
 import {
   APPOINTMENT_STATUS,
   ENCOUNTER_STATUS,

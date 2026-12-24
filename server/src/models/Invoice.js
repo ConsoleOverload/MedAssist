@@ -4,7 +4,7 @@ import {
   INVOICE_STATUS,
   INVOICE_STATUSES,
   PAYMENT_METHODS,
-} from '../constants/index.js';
+} from '../constants/domain.js';
 import { withRequestKey } from '../services/createOnce.js';
 
 const invoiceItemSchema = new mongoose.Schema({

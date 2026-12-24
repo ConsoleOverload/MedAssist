@@ -1,4 +1,4 @@
-import { Textarea } from '../../../components/ui/index.js';
+import { Textarea } from '../../../components/ui/Form.jsx';
 
 const FIELDS = [
   { name: 'subjective', label: 'History', placeholder: 'Onset, duration, severity, what helps or worsens it' },

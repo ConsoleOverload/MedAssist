@@ -5,7 +5,7 @@ import {
   INVOICE_STATUSES,
   PAYMENT_METHODS,
   SERVICE_CATEGORIES,
-} from '../constants/index.js';
+} from '../constants/domain.js';
 import {
   listQuery,
   notes,

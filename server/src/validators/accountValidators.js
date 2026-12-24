@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ALL_ROLES, GENDERS, ROLES, STAFF_ROLES } from '../constants/index.js';
+import { ALL_ROLES, GENDERS, ROLES, STAFF_ROLES } from '../constants/domain.js';
 import {
   dateOfBirth,
   email,

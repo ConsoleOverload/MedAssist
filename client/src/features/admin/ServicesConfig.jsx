@@ -1,6 +1,12 @@
 import { useState } from 'react';
-import { catalogApi } from '../../api/index.js';
-import { AsyncContent, Badge, Button, Card, ConfirmDialog, DataTable, EmptyState, PageHeader } from '../../components/ui/index.js';
+import { catalogApi } from '../../api/endpoints.js';
+import { Badge } from '../../components/ui/Badge.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { DataTable } from '../../components/ui/DataTable.jsx';
+import { AsyncContent, EmptyState } from '../../components/ui/Feedback.jsx';
+import { ConfirmDialog } from '../../components/ui/Modal.jsx';
+import { PageHeader } from '../../components/ui/Page.jsx';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
 import { money } from '../../utils/format.js';

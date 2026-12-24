@@ -1,5 +1,7 @@
-import { adminApi } from '../../api/index.js';
-import { AsyncContent, Card, Icon, Skeleton } from '../../components/ui/index.js';
+import { adminApi } from '../../api/endpoints.js';
+import { Card } from '../../components/ui/Card.jsx';
+import { AsyncContent, Skeleton } from '../../components/ui/Feedback.jsx';
+import { Icon } from '../../components/ui/Icon.jsx';
 import { ROLE_INFO } from '../../constants/roles.js';
 import { useApi } from '../../hooks/useApi.js';
 

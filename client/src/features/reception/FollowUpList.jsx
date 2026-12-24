@@ -1,8 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { attentionApi } from '../../api/index.js';
+import { attentionApi } from '../../api/endpoints.js';
 import { PatientCell } from '../../components/shared/PatientIdentity.jsx';
-import { Badge, Button, Card, ConfirmDialog, DataTable, Input, buttonClass } from '../../components/ui/index.js';
+import { Badge } from '../../components/ui/Badge.jsx';
+import { Button, buttonClass } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { DataTable } from '../../components/ui/DataTable.jsx';
+import { Input } from '../../components/ui/Form.jsx';
+import { ConfirmDialog } from '../../components/ui/Modal.jsx';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
 import { useFeatures } from '../../hooks/useFeatures.js';

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { attentionApi } from '../../../api/index.js';
-import { Badge, Card } from '../../../components/ui/index.js';
+import { attentionApi } from '../../../api/endpoints.js';
+import { Badge } from '../../../components/ui/Badge.jsx';
+import { Card } from '../../../components/ui/Card.jsx';
 import { useApi } from '../../../hooks/useApi.js';
 import { useFeatures } from '../../../hooks/useFeatures.js';
 import { formatDate, formatTime, fullName, plural } from '../../../utils/format.js';

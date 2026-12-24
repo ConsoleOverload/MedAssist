@@ -4,7 +4,7 @@ import {
   APPOINTMENT_STATUS_BY_ROLE,
   APPOINTMENT_TRANSITIONS,
   ROLES,
-} from '../constants/index.js';
+} from '../constants/domain.js';
 import { patientFieldsFor, withDoctor, withPatient } from '../constants/projections.js';
 import { Appointment } from '../models/Appointment.js';
 import { Doctor } from '../models/Doctor.js';

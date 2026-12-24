@@ -1,8 +1,9 @@
 import clsx from 'clsx';
-import { doctorApi } from '../../api/index.js';
+import { doctorApi } from '../../api/endpoints.js';
 import { useApi } from '../../hooks/useApi.js';
 import { doctorName, formatDay, money, todayISO } from '../../utils/format.js';
-import { AsyncContent, EmptyState, Input, Select, Skeleton } from '../ui/index.js';
+import { AsyncContent, EmptyState, Skeleton } from '../ui/Feedback.jsx';
+import { Input, Select } from '../ui/Form.jsx';
 
 const UNAVAILABLE_LABELS = { 'Already Booked': 'Booked', 'Scheduled Break': 'Break', 'Time Passed': 'Past' };
 

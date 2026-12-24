@@ -1,4 +1,4 @@
-import { ROLES } from './index.js';
+import { ROLES } from './domain.js';
 
 const { ADMIN, DOCTOR, RECEPTIONIST, LAB_TECHNICIAN, PATIENT } = ROLES;
 

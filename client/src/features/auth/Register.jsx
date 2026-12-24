@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Alert, Button, Input, Select } from '../../components/ui/index.js';
+import { Button } from '../../components/ui/Button.jsx';
+import { Alert } from '../../components/ui/Feedback.jsx';
+import { Input, Select } from '../../components/ui/Form.jsx';
 import { ROLE_HOME_PATHS } from '../../constants/roles.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { required, useForm } from '../../hooks/useForm.js';

@@ -1,8 +1,12 @@
 import { useState } from 'react';
-import { billingApi } from '../../api/index.js';
+import { billingApi } from '../../api/endpoints.js';
 import { InvoicePrintModal } from '../../components/print/InvoicePrintModal.jsx';
 import { PatientCell } from '../../components/shared/PatientIdentity.jsx';
-import { Button, Card, DataTable, FilterTabs, PageHeader, StatusPill } from '../../components/ui/index.js';
+import { StatusPill } from '../../components/ui/Badge.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { DataTable } from '../../components/ui/DataTable.jsx';
+import { FilterTabs, PageHeader } from '../../components/ui/Page.jsx';
 import { INVOICE_STATUS } from '../../constants/status.js';
 import { useApi } from '../../hooks/useApi.js';
 import { formatDate, money } from '../../utils/format.js';

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { PRESCRIPTION_STATUSES } from '../constants/index.js';
+import { PRESCRIPTION_STATUSES } from '../constants/domain.js';
 import { withRequestKey } from '../services/createOnce.js';
 
 const prescriptionSchema = new mongoose.Schema(

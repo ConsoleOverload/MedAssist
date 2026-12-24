@@ -1,8 +1,12 @@
 import { useState } from 'react';
-import { dashboardApi, labApi } from '../../api/index.js';
+import { dashboardApi, labApi } from '../../api/endpoints.js';
 import { LabReportPrintModal } from '../../components/print/LabReportPrintModal.jsx';
 import { PatientCell } from '../../components/shared/PatientIdentity.jsx';
-import { Button, Card, DataTable, FilterTabs, PageHeader, StatusPill } from '../../components/ui/index.js';
+import { StatusPill } from '../../components/ui/Badge.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { DataTable } from '../../components/ui/DataTable.jsx';
+import { FilterTabs, PageHeader } from '../../components/ui/Page.jsx';
 import { LAB_PRIORITY, LAB_STAGES, LAB_STATUS } from '../../constants/status.js';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';

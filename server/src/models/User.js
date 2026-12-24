@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcrypt';
-import { ALL_ROLES, ROLES } from '../constants/index.js';
+import { ALL_ROLES, ROLES } from '../constants/domain.js';
 
 const userSchema = new mongoose.Schema(
   {

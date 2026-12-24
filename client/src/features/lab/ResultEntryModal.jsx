@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { labApi } from '../../api/index.js';
-import { Alert, Button, IconButton, Input, Modal, Select, Textarea } from '../../components/ui/index.js';
+import { labApi } from '../../api/endpoints.js';
+import { Button, IconButton } from '../../components/ui/Button.jsx';
+import { Alert } from '../../components/ui/Feedback.jsx';
+import { Input, Select, Textarea } from '../../components/ui/Form.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
 import { EMPTY_RESULT, RESULT_TEMPLATES } from '../../constants/clinical.js';
 import { LAB_FLAG, toOptions } from '../../constants/status.js';
 import { useAction } from '../../hooks/useAction.js';

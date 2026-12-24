@@ -1,4 +1,6 @@
-import { AsyncContent, Card, Skeleton, StatusPill } from '../../../components/ui/index.js';
+import { StatusPill } from '../../../components/ui/Badge.jsx';
+import { Card } from '../../../components/ui/Card.jsx';
+import { AsyncContent, Skeleton } from '../../../components/ui/Feedback.jsx';
 import { LAB_FLAG } from '../../../constants/status.js';
 import { formatDate, fullName } from '../../../utils/format.js';
 

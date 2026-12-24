@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { appointmentApi } from '../../api/index.js';
+import { appointmentApi } from '../../api/endpoints.js';
 import { useAction } from '../../hooks/useAction.js';
 
 /** Calls a waiting patient in when needed, then opens their chart. */

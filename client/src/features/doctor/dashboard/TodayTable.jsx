@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { AllergyTags, PatientCell } from '../../../components/shared/PatientIdentity.jsx';
-import { Button, Card, DataTable, FilterTabs, StatusPill } from '../../../components/ui/index.js';
+import { StatusPill } from '../../../components/ui/Badge.jsx';
+import { Button } from '../../../components/ui/Button.jsx';
+import { Card } from '../../../components/ui/Card.jsx';
+import { DataTable } from '../../../components/ui/DataTable.jsx';
+import { FilterTabs } from '../../../components/ui/Page.jsx';
 import { APPOINTMENT_STATUS } from '../../../constants/status.js';
 import { formatTime } from '../../../utils/format.js';
 

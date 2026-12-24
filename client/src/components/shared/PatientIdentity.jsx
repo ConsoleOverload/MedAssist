@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { ageAndSex, fullName } from '../../utils/format.js';
-import { Badge } from '../ui/index.js';
+import { Badge } from '../ui/Badge.jsx';
 
 /** Name over MRN, the way a patient is identified in every table. */
 export const PatientCell = ({ patient, detail }) => (

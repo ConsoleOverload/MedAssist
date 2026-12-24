@@ -1,5 +1,6 @@
 import { SuggestBox } from '../../../components/shared/SuggestBox.jsx';
-import { Badge, Button, IconButton } from '../../../components/ui/index.js';
+import { Badge } from '../../../components/ui/Badge.jsx';
+import { Button, IconButton } from '../../../components/ui/Button.jsx';
 import { DIAGNOSES } from '../../../constants/diagnoses.js';
 import { searchDiagnoses, withKnownName } from '../../../utils/clinicalSearch.js';
 

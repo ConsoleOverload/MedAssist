@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { publish } from '../../utils/refreshBus.js';
-import { Alert, Button, Input, Modal } from '../ui/index.js';
+import { Button } from '../ui/Button.jsx';
+import { Alert } from '../ui/Feedback.jsx';
+import { Input } from '../ui/Form.jsx';
+import { Modal } from '../ui/Modal.jsx';
 
 /**
  * Shown over the page when a session ends, so that unfinished work underneath is kept. The page is

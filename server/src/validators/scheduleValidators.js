@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { APPOINTMENT_STATUS, APPOINTMENT_STATUSES } from '../constants/index.js';
+import { APPOINTMENT_STATUS, APPOINTMENT_STATUSES } from '../constants/domain.js';
 import {
   calendarDate,
   clockTime,

@@ -1,7 +1,7 @@
 import { CLINIC } from '../../constants/clinic.js';
 import { INVOICE_STATUS } from '../../constants/status.js';
 import { formatDate, fullName, money } from '../../utils/format.js';
-import { StatusPill } from '../ui/index.js';
+import { StatusPill } from '../ui/Badge.jsx';
 import { DocumentFacts, PrintModal } from './PrintModal.jsx';
 
 const METHOD_LABELS = { bank_transfer: 'bank transfer' };

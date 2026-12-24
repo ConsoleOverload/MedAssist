@@ -1,4 +1,4 @@
-import { ACTIVE_APPOINTMENT_STATUSES } from '../constants/index.js';
+import { ACTIVE_APPOINTMENT_STATUSES } from '../constants/domain.js';
 import { Appointment } from '../models/Appointment.js';
 import { DoctorAvailability } from '../models/DoctorAvailability.js';
 import { AppError } from '../utils/AppError.js';

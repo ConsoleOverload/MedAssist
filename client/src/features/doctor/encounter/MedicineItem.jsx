@@ -1,5 +1,8 @@
 import { useEffect, useRef } from 'react';
-import { Button, ChoiceChips, Icon, IconButton, Input } from '../../../components/ui/index.js';
+import { Button, IconButton } from '../../../components/ui/Button.jsx';
+import { ChoiceChips } from '../../../components/ui/ChoiceChips.jsx';
+import { Input } from '../../../components/ui/Form.jsx';
+import { Icon } from '../../../components/ui/Icon.jsx';
 import { DURATIONS, FOOD_TIMINGS, TIMINGS } from '../../../constants/medicines.js';
 import { joinInstructions, splitInstructions, strengthsOf } from '../../../utils/clinicalSearch.js';
 import { missingFrom } from './medicineRows.js';

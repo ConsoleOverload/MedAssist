@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
-import { adminApi } from '../../api/index.js';
-import { Alert, Button, Card } from '../../components/ui/index.js';
+import { adminApi } from '../../api/endpoints.js';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { Alert } from '../../components/ui/Feedback.jsx';
 import { useAction } from '../../hooks/useAction.js';
 import { useFeatures } from '../../hooks/useFeatures.js';
 import { formatDateTime } from '../../utils/format.js';

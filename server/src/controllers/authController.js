@@ -1,6 +1,6 @@
 import bcrypt from 'bcrypt';
 import { FEATURES } from '../config/features.js';
-import { ROLES } from '../constants/index.js';
+import { ROLES } from '../constants/domain.js';
 import { Patient } from '../models/Patient.js';
 import { User } from '../models/User.js';
 import { recordAudit } from '../services/auditService.js';

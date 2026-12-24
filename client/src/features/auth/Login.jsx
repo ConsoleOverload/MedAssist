@@ -1,6 +1,8 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { Alert, Button, Input } from '../../components/ui/index.js';
+import { Button } from '../../components/ui/Button.jsx';
+import { Alert } from '../../components/ui/Feedback.jsx';
+import { Input } from '../../components/ui/Form.jsx';
 import { ROLE_HOME_PATHS, canVisit } from '../../constants/roles.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { required, useForm } from '../../hooks/useForm.js';

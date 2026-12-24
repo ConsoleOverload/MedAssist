@@ -4,7 +4,7 @@ import { NavLink } from 'react-router-dom';
 import { NAVIGATION } from '../../constants/navigation.js';
 import { ROLE_INFO } from '../../constants/roles.js';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { Icon } from '../ui/index.js';
+import { Icon } from '../ui/Icon.jsx';
 
 // Demo accounts exist only in development; production builds leave this code out entirely.
 const RoleSwitcher = import.meta.env.DEV ? lazy(() => import('../../features/auth/RoleSwitcher.jsx')) : null;

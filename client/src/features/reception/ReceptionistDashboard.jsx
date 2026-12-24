@@ -1,7 +1,12 @@
 import { useState } from 'react';
-import { appointmentApi, dashboardApi } from '../../api/index.js';
+import { appointmentApi, dashboardApi } from '../../api/endpoints.js';
 import { PatientCell } from '../../components/shared/PatientIdentity.jsx';
-import { Button, Card, ConfirmDialog, DataTable, PageHeader, StatCard, StatusPill } from '../../components/ui/index.js';
+import { StatusPill } from '../../components/ui/Badge.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card, StatCard } from '../../components/ui/Card.jsx';
+import { DataTable } from '../../components/ui/DataTable.jsx';
+import { ConfirmDialog } from '../../components/ui/Modal.jsx';
+import { PageHeader } from '../../components/ui/Page.jsx';
 import { APPOINTMENT_STATUS } from '../../constants/status.js';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';

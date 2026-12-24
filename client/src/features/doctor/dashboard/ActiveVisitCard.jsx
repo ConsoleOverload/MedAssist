@@ -1,5 +1,7 @@
 import { AllergyTags } from '../../../components/shared/PatientIdentity.jsx';
-import { Button, Card, Icon } from '../../../components/ui/index.js';
+import { Button } from '../../../components/ui/Button.jsx';
+import { Card } from '../../../components/ui/Card.jsx';
+import { Icon } from '../../../components/ui/Icon.jsx';
 import { ageAndSex, ageFrom, formatDateTime, formatDay, fullName } from '../../../utils/format.js';
 import { ElapsedTime } from '../ElapsedTime.jsx';
 import { VitalsRibbon } from '../VitalsRibbon.jsx';

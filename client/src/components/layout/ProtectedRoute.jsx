@@ -1,7 +1,8 @@
 import { Link, Navigate, Outlet, useLocation } from 'react-router-dom';
 import { ROLE_HOME_PATHS, ROLE_INFO } from '../../constants/roles.js';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { EmptyState, ErrorState, PageLoader, buttonClass } from '../ui/index.js';
+import { buttonClass } from '../ui/Button.jsx';
+import { EmptyState, ErrorState, PageLoader } from '../ui/Feedback.jsx';
 
 /** Requires a signed-in user. The API enforces access on its own; this only guides navigation. */
 export const RequireAuth = () => {

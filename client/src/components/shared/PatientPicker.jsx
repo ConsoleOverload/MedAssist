@@ -1,5 +1,6 @@
 import { formatDay, fullName } from '../../utils/format.js';
-import { Button, Field } from '../ui/index.js';
+import { Button } from '../ui/Button.jsx';
+import { Field } from '../ui/Form.jsx';
 import { PatientSearch } from './PatientSearch.jsx';
 
 /** Form field for choosing one patient. Never preselects anyone, to avoid acting on the wrong chart. */

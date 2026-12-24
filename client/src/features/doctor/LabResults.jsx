@@ -1,9 +1,14 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { labApi } from '../../api/index.js';
+import { labApi } from '../../api/endpoints.js';
 import { LabReportPrintModal } from '../../components/print/LabReportPrintModal.jsx';
 import { PatientCell } from '../../components/shared/PatientIdentity.jsx';
-import { Badge, Button, Card, ConfirmDialog, DataTable, FilterTabs, PageHeader, StatusPill } from '../../components/ui/index.js';
+import { Badge, StatusPill } from '../../components/ui/Badge.jsx';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { DataTable } from '../../components/ui/DataTable.jsx';
+import { ConfirmDialog } from '../../components/ui/Modal.jsx';
+import { FilterTabs, PageHeader } from '../../components/ui/Page.jsx';
 import { LAB_PRIORITY } from '../../constants/status.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useAction } from '../../hooks/useAction.js';

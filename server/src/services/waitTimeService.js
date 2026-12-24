@@ -1,4 +1,4 @@
-import { APPOINTMENT_STATUS } from '../constants/index.js';
+import { APPOINTMENT_STATUS } from '../constants/domain.js';
 import { Appointment } from '../models/Appointment.js';
 import { cached } from '../utils/cached.js';
 import { dateOnlyRange } from '../utils/clinicTime.js';

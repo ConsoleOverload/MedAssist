@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Icon, IconButton } from '../components/ui/index.js';
+import { IconButton } from '../components/ui/Button.jsx';
+import { Icon } from '../components/ui/Icon.jsx';
 
 const ToastContext = createContext(null);
 const SUCCESS_MS = 4000;

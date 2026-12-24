@@ -1,4 +1,4 @@
-import { LAB_STATUS } from '../constants/index.js';
+import { LAB_STATUS } from '../constants/domain.js';
 import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { publishLive } from './liveService.js';

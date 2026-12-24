@@ -1,5 +1,6 @@
 import { Component } from 'react';
-import { Button, Icon } from '../ui/index.js';
+import { Button } from '../ui/Button.jsx';
+import { Icon } from '../ui/Icon.jsx';
 
 /** Contains a crash to one part of the screen. Give it a `key` that changes on navigation. */
 export class ErrorBoundary extends Component {

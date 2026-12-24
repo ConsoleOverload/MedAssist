@@ -1,10 +1,10 @@
 import clsx from 'clsx';
 import { useEffect, useId, useRef, useState } from 'react';
-import { patientApi } from '../../api/index.js';
+import { patientApi } from '../../api/endpoints.js';
 import { useApi } from '../../hooks/useApi.js';
 import { useDebounce } from '../../hooks/useDebounce.js';
 import { ageAndSex, formatDay, fullName } from '../../utils/format.js';
-import { Icon } from '../ui/index.js';
+import { Icon } from '../ui/Icon.jsx';
 
 const MIN_LENGTH = 2;
 

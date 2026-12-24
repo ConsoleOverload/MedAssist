@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Card } from '../../../components/ui/index.js';
+import { Card } from '../../../components/ui/Card.jsx';
 
 const SEGMENTS = [
   { key: 'completed', label: 'Done', color: 'bg-tertiary' },

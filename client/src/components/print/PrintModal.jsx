@@ -1,7 +1,9 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CLINIC } from '../../constants/clinic.js';
-import { Button, Icon, Modal } from '../ui/index.js';
+import { Button } from '../ui/Button.jsx';
+import { Icon } from '../ui/Icon.jsx';
+import { Modal } from '../ui/Modal.jsx';
 
 const Letterhead = ({ documentTitle, aside }) => (
   <header className="mb-5 flex items-start justify-between gap-6 border-b-2 border-primary pb-4">

@@ -1,8 +1,12 @@
 import { useState } from 'react';
-import { labApi } from '../../api/index.js';
+import { labApi } from '../../api/endpoints.js';
 import { LabReportPrintModal } from '../../components/print/LabReportPrintModal.jsx';
 import { LabResultsTable } from '../../components/shared/LabResultsTable.jsx';
-import { AsyncContent, Button, Card, EmptyState, PageHeader, Pagination, Skeleton } from '../../components/ui/index.js';
+import { Button } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { Pagination } from '../../components/ui/DataTable.jsx';
+import { AsyncContent, EmptyState, Skeleton } from '../../components/ui/Feedback.jsx';
+import { PageHeader } from '../../components/ui/Page.jsx';
 import { useApi } from '../../hooks/useApi.js';
 import { doctorName, formatDate } from '../../utils/format.js';
 

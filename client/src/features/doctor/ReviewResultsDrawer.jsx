@@ -1,7 +1,9 @@
-import { labApi } from '../../api/index.js';
+import { labApi } from '../../api/endpoints.js';
 import { LabResultsTable } from '../../components/shared/LabResultsTable.jsx';
 import { PatientCell } from '../../components/shared/PatientIdentity.jsx';
-import { Alert, Button, Modal } from '../../components/ui/index.js';
+import { Button } from '../../components/ui/Button.jsx';
+import { Alert } from '../../components/ui/Feedback.jsx';
+import { Modal } from '../../components/ui/Modal.jsx';
 import { useAction } from '../../hooks/useAction.js';
 import { formatDateTime } from '../../utils/format.js';
 

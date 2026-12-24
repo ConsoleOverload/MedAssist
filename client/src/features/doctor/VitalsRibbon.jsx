@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { Icon } from '../../components/ui/index.js';
+import { Icon } from '../../components/ui/Icon.jsx';
 import { HYPOXIA_SPO2, describeVitals } from '../../constants/vitals.js';
 
 const TILE = {

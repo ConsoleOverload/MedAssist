@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Card, EmptyState } from '../../../components/ui/index.js';
+import { Badge } from '../../../components/ui/Badge.jsx';
+import { Button } from '../../../components/ui/Button.jsx';
+import { Card } from '../../../components/ui/Card.jsx';
+import { EmptyState } from '../../../components/ui/Feedback.jsx';
 import { formatDateTime, fullName } from '../../../utils/format.js';
 import { ReviewResultsDrawer } from '../ReviewResultsDrawer.jsx';
 

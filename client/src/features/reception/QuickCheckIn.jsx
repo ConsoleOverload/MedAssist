@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { appointmentApi, doctorApi } from '../../api/index.js';
+import { appointmentApi, doctorApi } from '../../api/endpoints.js';
 import { PatientPicker } from '../../components/shared/PatientPicker.jsx';
-import { Button, Card, Input, Select, buttonClass } from '../../components/ui/index.js';
+import { Button, buttonClass } from '../../components/ui/Button.jsx';
+import { Card } from '../../components/ui/Card.jsx';
+import { Input, Select } from '../../components/ui/Form.jsx';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
 import { useRequestId } from '../../hooks/useRequestId.js';
