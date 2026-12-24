@@ -16,7 +16,12 @@ const reportIndexFailures = () =>
   );
 
 export const connectDB = async (uri = ENV.MONGO_URI) => {
-  const conn = await mongoose.connect(uri, { autoIndex: true, serverSelectionTimeoutMS: 5000 });
+  const conn = await mongoose.connect(uri, {
+    autoIndex: true,
+    serverSelectionTimeoutMS: 5000,
+    maxPoolSize: 20, // the default of 100 costs memory that one clinic never needs
+    minPoolSize: 2,
+  });
   logger.info(`MongoDB connected: ${conn.connection.host}/${conn.connection.name}`);
   await reportIndexFailures();
   return conn;

@@ -113,6 +113,7 @@ const invoiceSchema = new mongoose.Schema(
 invoiceSchema.index({ patientId: 1, createdAt: -1 });
 invoiceSchema.index({ status: 1, createdAt: -1 });
 invoiceSchema.index({ createdAt: -1 });
+invoiceSchema.index({ 'payments.paidAt': 1 });
 
 invoiceSchema.plugin(withRequestKey);
 

@@ -23,6 +23,16 @@ const readSecret = (name) => {
   return value;
 };
 
+// Without a key nothing would protect the audit trail, so production has to opt out on purpose.
+const readSealKey = () => {
+  const key = process.env.AUDIT_SEAL_KEY || '';
+  const isOptedOut = process.env.FEATURE_AUDIT_SEALS?.trim().toLowerCase() === 'false';
+  if (isProduction && !key && !isOptedOut) {
+    throw new Error('AUDIT_SEAL_KEY must be set in production, or set FEATURE_AUDIT_SEALS=false.');
+  }
+  return key;
+};
+
 export const ENV = Object.freeze({
   NODE_ENV,
   isProduction,
@@ -41,11 +51,12 @@ export const ENV = Object.freeze({
   COOKIE_SAME_SITE: process.env.COOKIE_SAME_SITE || 'lax',
   TRUST_PROXY: parseInt(process.env.TRUST_PROXY || (isProduction ? '1' : '0'), 10),
   AUTH_RATE_LIMIT: parseInt(process.env.AUTH_RATE_LIMIT || '20', 10),
+  API_RATE_LIMIT: parseInt(process.env.API_RATE_LIMIT || '3000', 10),
 
   CLINIC_TIMEZONE:
     process.env.CLINIC_TIMEZONE || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
 
-  AUDIT_SEAL_KEY: process.env.AUDIT_SEAL_KEY || '',
+  AUDIT_SEAL_KEY: readSealKey(),
   CRITICAL_REMINDER_MINUTES: parseInt(process.env.CRITICAL_REMINDER_MINUTES || '30', 10),
   CRITICAL_ESCALATION_MINUTES: parseInt(process.env.CRITICAL_ESCALATION_MINUTES || '60', 10),
 

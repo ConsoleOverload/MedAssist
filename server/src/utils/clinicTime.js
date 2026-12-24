@@ -3,7 +3,7 @@ import { ENV } from '../config/env.js';
 // Appointment dates are calendar days, not moments in time. They are stored as midnight UTC of
 // that day, and "today" is always decided in the clinic's own timezone (CLINIC_TIMEZONE).
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 // Creating a formatter is slow, so one is shared.
 const clinicFormat = new Intl.DateTimeFormat('en-CA', {

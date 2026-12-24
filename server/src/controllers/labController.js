@@ -1,6 +1,7 @@
 import { LAB_STATUS, ROLES } from '../constants/domain.js';
 import { withDoctor, withName, withPatient } from '../constants/projections.js';
 import { Doctor } from '../models/Doctor.js';
+import { Encounter } from '../models/Encounter.js';
 import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
 import { Patient } from '../models/Patient.js';
 import { recordAudit } from '../services/auditService.js';
@@ -8,6 +9,7 @@ import { createOnce } from '../services/createOnce.js';
 import { advanceLabOrder, releasedToPatient } from '../services/labService.js';
 import { publishLive } from '../services/liveService.js';
 import { notify } from '../services/notificationService.js';
+import { requireDoctorId } from '../services/ownVisits.js';
 import { nextAccessionNumber, nextLabOrderNumber } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { paginate } from '../utils/query.js';
@@ -56,11 +58,16 @@ export const getLabOrderById = async (req, res) => {
 };
 
 export const createLabOrder = async (req, res) => {
-  const doctorId = req.body.doctorId || req.user.doctorId;
-  if (!doctorId) throw new AppError('Choose the ordering doctor.', 422);
-  if (!(await Patient.exists({ _id: req.body.patientId }))) throw notFound('Patient');
-
   const { requestId, ...details } = req.body;
+  const { patientId, encounterId } = details;
+  const doctorId = requireDoctorId(req.user);
+  const [patient, visit] = await Promise.all([
+    Patient.exists({ _id: patientId }),
+    encounterId && Encounter.exists({ _id: encounterId, patientId, doctorId }),
+  ]);
+  if (!patient) throw notFound('Patient');
+  if (encounterId && !visit) throw new AppError('This is not your visit with the selected patient.', 422);
+
   const { record: order, isRepeat } = await createOnce(
     LaboratoryOrder,
     { requestId, userId: req.user.userId },

@@ -36,8 +36,12 @@ const describeVitals = (vitals) => {
     vitals.bloodPressureSys && `BP ${vitals.bloodPressureSys}/${vitals.bloodPressureDia ?? '--'} mmHg`,
     vitals.heartRate && `HR ${vitals.heartRate} bpm`,
     vitals.respiratoryRate && `RR ${vitals.respiratoryRate}/min`,
-    vitals.oxygenSaturation && `SpO2 ${vitals.oxygenSaturation}% on room air`,
+    vitals.oxygenSaturation && `SpO2 ${vitals.oxygenSaturation}%`,
     vitals.peakFlow && `PEFR ${vitals.peakFlow} L/min`,
+    vitals.temperature && `Temp ${vitals.temperature} °C`,
+    vitals.weightKg && `Weight ${vitals.weightKg} kg`,
+    vitals.heightCm && `Height ${vitals.heightCm} cm`,
+    vitals.bmi && `BMI ${vitals.bmi}`,
   ].filter(Boolean);
   return readings.length > 0 ? `${readings.join(', ')}.` : 'Not recorded.';
 };

@@ -85,7 +85,6 @@ export const createPrescriptionBody = z.object({
   requestId,
   encounterId: objectId('Encounter'),
   patientId: objectId('Patient'),
-  doctorId: optional(objectId('Doctor')),
   medications: z
     .array(
       z.object({
@@ -117,7 +116,6 @@ export const createLabOrderBody = z.object({
   requestId,
   encounterId: optional(objectId('Encounter')),
   patientId: objectId('Patient'),
-  doctorId: optional(objectId('Doctor')),
   testName: text('Test name', 200),
   testCode: text('Test code', 40),
   category: optional(oneOf('Category', LAB_CATEGORIES)),

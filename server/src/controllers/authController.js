@@ -4,8 +4,10 @@ import { ROLES } from '../constants/domain.js';
 import { Patient } from '../models/Patient.js';
 import { User } from '../models/User.js';
 import { recordAudit } from '../services/auditService.js';
+import { samePhoneFilter } from '../services/patientSearchService.js';
 import { nextMrn } from '../services/sequenceService.js';
 import { consumeRefreshCookie, endSession, startSession } from '../services/sessionService.js';
+import { claimRecord } from '../services/signUpCodeService.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { sendSuccess } from '../utils/response.js';
 
@@ -64,27 +66,34 @@ export const login = async (req, res) => {
   return sendSuccess(res, { user: await loadProfile(user._id), accessToken }, 'Signed in successfully');
 };
 
-/** Public sign-up. Always creates a patient; staff accounts are created by an administrator. */
-export const register = async (req, res) => {
-  const { name, email, password, phone, dateOfBirth, gender } = req.body;
+const KNOWN_PATIENT_MESSAGE =
+  'The clinic already has a record with this phone number or email. Ask the front desk for a sign-up code, so that your history stays together.';
+
+const createRecord = async ({ name, email, phone, dateOfBirth, gender }, userId) => {
+  // Says nothing about whose record it is: anyone can reach this page.
+  const isKnown = await Patient.exists({ $or: [samePhoneFilter(phone), { email }], isActive: true });
+  if (isKnown) throw new AppError(KNOWN_PATIENT_MESSAGE, 409);
 
   const [firstName, ...rest] = name.split(/\s+/);
-  const user = new User({ name, email, password, phone, role: ROLES.PATIENT });
-  const patient = new Patient({
-    userId: user._id,
-    mrn: await nextMrn(),
-    firstName,
-    lastName: rest.join(' ') || firstName,
-    dateOfBirth,
-    gender,
-    phone,
-    email,
-  });
-  user.patientProfile = patient._id;
+  const lastName = rest.join(' ') || firstName;
+  return Patient.create({ userId, mrn: await nextMrn(), firstName, lastName, dateOfBirth, gender, phone, email });
+};
 
-  await user.save();
+const linkRecord = async ({ signUpCode, dateOfBirth }, userId) => {
+  const patient = await claimRecord({ code: signUpCode, dateOfBirth, userId });
+  if (patient) return patient;
+  const message = 'This code is not valid for this date of birth, or has expired. The front desk can give you a new one.';
+  throw new AppError(message, 422, [{ field: 'signUpCode', message }]);
+};
+
+/** Public sign-up. Always creates a patient; staff accounts are created by an administrator. */
+export const register = async (req, res) => {
+  const { name, email, password, phone, signUpCode } = req.body;
+  const user = await User.create({ name, email, password, phone, role: ROLES.PATIENT });
   try {
-    await patient.save();
+    const patient = await (signUpCode ? linkRecord : createRecord)(req.body, user._id);
+    user.patientProfile = patient._id;
+    await user.save();
   } catch (error) {
     await User.deleteOne({ _id: user._id }); // do not leave a login without a patient record
     throw error;
@@ -95,6 +104,7 @@ export const register = async (req, res) => {
     action: 'AUTH_REGISTER',
     resourceType: 'User',
     resourceId: user._id,
+    details: { linkedToExistingRecord: Boolean(signUpCode) },
     actor: toActor(user),
   });
 

@@ -9,6 +9,7 @@ import {
 } from '../controllers/encounterController.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticate } from '../middleware/auth.js';
+import { aiRateLimit } from '../middleware/rateLimit.js';
 import { can } from '../middleware/rbac.js';
 import { validate } from '../middleware/validate.js';
 import {
@@ -36,8 +37,10 @@ router.put(
 );
 router.post(
   '/:id/finalize',
-  validate({ params: idParams, body: finalizeBody }), asyncHandler(finalizeEncounter));
-router.post('/:id/ai-summary', validate({ params: idParams }), asyncHandler(requestAISummary));
+  validate({ params: idParams, body: finalizeBody }),
+  asyncHandler(finalizeEncounter)
+);
+router.post('/:id/ai-summary', aiRateLimit, validate({ params: idParams }), asyncHandler(requestAISummary));
 router.post(
   '/:id/ai-summary/approve',
   validate({ params: idParams, body: approveSummaryBody }),

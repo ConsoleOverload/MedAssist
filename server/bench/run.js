@@ -7,6 +7,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server-core';
 // Results go to bench/results/<label>.json.
 process.env.NODE_ENV = 'test';
 process.env.AUTH_RATE_LIMIT = '100000';
+process.env.API_RATE_LIMIT = '0';
 process.env.GEMINI_API_KEY = '';
 
 const PATIENTS = 50000;

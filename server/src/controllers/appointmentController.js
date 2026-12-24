@@ -109,7 +109,7 @@ export const bookAppointment = async (req, res) => {
   const appointmentDate = toDateOnly(day);
 
   const pickSlot = async () => {
-    if (isWalkIn) return findWalkInTime(doctorId, day);
+    if (isWalkIn) return findWalkInTime(doctorId);
     if (startTime) return validateSlotAvailability(doctorId, day, startTime);
     const slot = await findNextFreeSlot(doctorId, day);
     if (!slot) throw new AppError('No free slots are left on this day. Please choose another date.', 409);
@@ -198,6 +198,7 @@ export const updateAppointmentStatus = async (req, res) => {
 
   const filter = { _id: req.params.id };
   if (isPatient) filter.patientId = req.user.patientId ?? null;
+  else if (req.user.role === ROLES.DOCTOR) filter.doctorId = req.user.doctorId ?? null;
 
   const appointment = await Appointment.findOne(filter).populate([withPatient(patientFieldsFor(req.user.role)), withDoctor]);
   if (!appointment) throw notFound('Appointment');

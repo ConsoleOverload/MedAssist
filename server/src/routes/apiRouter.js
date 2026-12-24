@@ -1,5 +1,6 @@
 import express from 'express';
 import mongoose from 'mongoose';
+import { apiRateLimit } from '../middleware/rateLimit.js';
 import appointmentRoutes from './appointmentRoutes.js';
 import attentionRoutes from './attentionRoutes.js';
 import auditRoutes from './auditRoutes.js';
@@ -18,6 +19,8 @@ import serviceRoutes from './serviceRoutes.js';
 import userRoutes from './userRoutes.js';
 
 const apiRouter = express.Router();
+
+apiRouter.use(apiRateLimit);
 
 apiRouter.get('/health', (req, res) => {
   const isConnected = mongoose.connection.readyState === 1;

@@ -92,6 +92,8 @@ export const toggleUserStatus = async (req, res) => {
 
   user.isActive = !user.isActive;
   await user.save();
+  // Otherwise patients could still book a doctor who can no longer sign in.
+  if (user.doctorProfile) await Doctor.updateOne({ _id: user.doctorProfile }, { isActive: user.isActive });
 
   // Two administrators deactivating each other at the same moment would both pass the check above.
   if (isDeactivatingAdmin && (await countActiveAdmins()) === 0) {

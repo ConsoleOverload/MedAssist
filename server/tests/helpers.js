@@ -3,7 +3,9 @@ import { after, before } from 'node:test';
 process.env.NODE_ENV = 'test';
 process.env.CLINIC_TIMEZONE = 'UTC';
 process.env.AUTH_RATE_LIMIT ??= '1000';
-process.env.GEMINI_API_KEY = '';
+process.env.API_RATE_LIMIT ??= '0';
+// Always set, so that a real key in .env is never used by a test.
+process.env.GEMINI_API_KEY = process.env.TEST_GEMINI_API_KEY ?? '';
 process.env.AUDIT_SEAL_KEY ??= 'test-only-seal-key';
 
 const { MongoMemoryServer } = await import('mongodb-memory-server-core');
@@ -15,6 +17,7 @@ const { loadDemoData } = await import('../src/seed/demoData.js');
 export const ACCOUNTS = {
   admin: ['admin@medassist.local', 'AdminPass123!'],
   doctor: ['doctor@medassist.local', 'DoctorPass123!'],
+  otherDoctor: ['dr.lin@medassist.local', 'DoctorPass123!'],
   receptionist: ['receptionist@medassist.local', 'ReceptPass123!'],
   labTech: ['labtech@medassist.local', 'LabPass123!'],
   patient: ['patient@medassist.local', 'PatientPass123!'],

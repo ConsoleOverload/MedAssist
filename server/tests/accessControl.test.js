@@ -27,6 +27,8 @@ describe('Who can see and do what', () => {
     // Written out by hand on purpose: a change to who does what should have to be made twice.
     const holders = (permission) => ALL_ROLES.filter((role) => isAllowed(role, permission)).sort();
     assert.deepEqual(holders('visits.write'), ['doctor']);
+    assert.deepEqual(holders('patients.invite'), ['receptionist']);
+    assert.deepEqual(holders('careSummary.view'), ['doctor']);
     assert.deepEqual(holders('prescriptions.issue'), ['doctor']);
     assert.deepEqual(holders('lab.order'), ['doctor']);
     assert.deepEqual(holders('lab.process'), ['lab_technician']);
@@ -45,7 +47,8 @@ describe('Who can see and do what', () => {
       ['GET', `/patients/${ID}`, 'patients.view'],
       ['PUT', `/patients/${ID}`, 'patients.update'],
       ['GET', `/patients/${ID}/timeline`, 'history.view'],
-      ['GET', `/patients/${ID}/care-summary`, 'visits.write'],
+      ['GET', `/patients/${ID}/care-summary`, 'careSummary.view'],
+      ['POST', `/patients/${ID}/sign-up-code`, 'patients.invite'],
       ['GET', '/doctors', 'doctors.view'],
       ['PUT', `/doctors/${ID}/availability`, 'schedules.manage'],
       ['GET', '/appointments', 'visits.view'],
@@ -213,7 +216,7 @@ describe('Who can see and do what', () => {
 
   test('errors share one format and reveal nothing internal', async () => {
     const badId = await api.request('GET', '/patients/not-an-id', { as: 'doctor' });
-    assert.equal(badId.status, 422);
+    assert.equal(badId.status, 400);
     assert.equal(badId.body.success, false);
     assert.equal(badId.body.data, null);
     assert.equal(typeof badId.body.message, 'string');

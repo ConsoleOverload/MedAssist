@@ -8,6 +8,7 @@ import {
 } from '../controllers/prescriptionController.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { authenticate } from '../middleware/auth.js';
+import { aiRateLimit } from '../middleware/rateLimit.js';
 import { can } from '../middleware/rbac.js';
 import { validate } from '../middleware/validate.js';
 import { checkPrescriptionBody, createPrescriptionBody, prescriptionListQuery } from '../validators/clinicalValidators.js';
@@ -38,6 +39,7 @@ router.post(
 router.post(
   '/:id/explain-ai',
   can('prescriptions.view'),
+  aiRateLimit,
   validate({ params: idParams }),
   asyncHandler(generateAIExplanation)
 );

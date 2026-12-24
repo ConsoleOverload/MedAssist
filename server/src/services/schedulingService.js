@@ -119,25 +119,34 @@ export const findNextFreeSlot = async (doctorId, date) => {
   return slots.find((slot) => slot.isAvailable) ?? null;
 };
 
+const WALK_IN_MINUTES = 15;
+const LAST_WALK_IN_START = 24 * 60 - 1 - WALK_IN_MINUTES; // so that it still ends on the same day
+
 /**
- * A time for a walk-in patient. Walk-ins are never turned away: when no regular slot is left
+ * A time today for a walk-in patient. Walk-ins are never turned away: when no regular slot is left
  * they are placed at the current minute, and the queue token decides who is seen next.
  */
-export const findWalkInTime = async (doctorId, date) => {
-  const slot = await findNextFreeSlot(doctorId, date);
+export const findWalkInTime = async (doctorId) => {
+  const today = clinicDay();
+  const slot = await findNextFreeSlot(doctorId, today);
   if (slot) return slot;
 
   const taken = new Set(
     await Appointment.distinct('startTime', {
       doctorId,
-      appointmentDate: dateOnlyRange(date),
+      appointmentDate: dateOnlyRange(today),
       status: { $in: ACTIVE_APPOINTMENT_STATUSES },
     })
   );
-  let start = clinicMinutesNow();
-  while (taken.has(minutesToTime(start)) && start < 24 * 60 - 1) start += 1;
-  return {
-    startTime: minutesToTime(start),
-    endTime: minutesToTime(Math.min(start + 15, 24 * 60 - 1)),
-  };
+  const start = pickWalkInMinute(clinicMinutesNow(), taken);
+  return { startTime: minutesToTime(start), endTime: minutesToTime(start + WALK_IN_MINUTES) };
+};
+
+/** The first untaken minute from now on, or the last one before that when the day is nearly over. */
+export const pickWalkInMinute = (now, taken) => {
+  const from = Math.min(now, LAST_WALK_IN_START);
+  const isFree = (minute) => !taken.has(minutesToTime(minute));
+  for (let minute = from; minute <= LAST_WALK_IN_START; minute += 1) if (isFree(minute)) return minute;
+  for (let minute = from - 1; minute >= 0; minute -= 1) if (isFree(minute)) return minute;
+  return from;
 };

@@ -9,6 +9,7 @@ import { recordAudit } from '../services/auditService.js';
 import { createOnce } from '../services/createOnce.js';
 import { prescriptionEndsAt } from '../services/currentMedicines.js';
 import { notify } from '../services/notificationService.js';
+import { requireDoctorId, requireOwnVisit } from '../services/ownVisits.js';
 import { checkPrescribing } from '../services/prescribingSafetyService.js';
 import { nextPrescriptionNumber } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
@@ -93,26 +94,35 @@ export const getPrescriptionById = async (req, res) => {
   return sendSuccess(res, forViewer(req.user, prescription));
 };
 
+/** Medicines can be added only by the visit's own doctor, and only until the visit is signed. */
+const requireOpenVisit = async (user, encounterId, patientId) => {
+  const encounter = await Encounter.findOne({ _id: encounterId, patientId }).select('doctorId status').lean();
+  if (!encounter) throw new AppError('This visit does not belong to the selected patient.', 422);
+  requireOwnVisit(user, encounter);
+  if (encounter.status !== ENCOUNTER_STATUS.DRAFT) {
+    throw new AppError('This visit is signed, so medicines can no longer be added to it.', 409);
+  }
+};
+
 export const createPrescription = async (req, res) => {
   const { requestId, ...details } = req.body;
   const { encounterId, patientId } = details;
-  const doctorId = req.body.doctorId || req.user.doctorId;
-  if (!doctorId) throw new AppError('Choose the prescribing doctor.', 422);
-  if (!(await Encounter.exists({ _id: encounterId, patientId }))) {
-    throw new AppError('This visit does not belong to the selected patient.', 422);
-  }
+  const doctorId = requireDoctorId(req.user);
 
   const { record: prescription, isRepeat } = await createOnce(
     Prescription,
     { requestId, userId: req.user.userId },
-    async (requestKey) =>
-      Prescription.create({
+    async (requestKey) => {
+      // Checked here, so that a retry after signing still gets the prescription it already made.
+      await requireOpenVisit(req.user, encounterId, patientId);
+      return Prescription.create({
         ...details,
         doctorId,
         requestKey,
         safetyCheck: await runSafetyCheck(patientId, details.medications),
         prescriptionNumber: await nextPrescriptionNumber(),
-      })
+      });
+    }
   );
   const { prescriptionNumber } = prescription;
   if (isRepeat) return sendSuccess(res, prescription, `Prescription ${prescriptionNumber} issued`);
@@ -138,19 +148,28 @@ export const createPrescription = async (req, res) => {
 };
 
 export const generateAIExplanation = async (req, res) => {
-  const prescription = await Prescription.findOne(visibleTo(req.user, req.params.id));
+  const prescription = await Prescription.findOne(visibleTo(req.user, req.params.id)).lean();
   if (!prescription) throw notFound('Prescription');
+  // A prescription never changes once issued, so neither does its guide.
+  if (prescription.plainLanguageExplanation?.text) {
+    return sendSuccess(res, prescription.plainLanguageExplanation, 'Plain-language guide ready');
+  }
 
-  prescription.plainLanguageExplanation = {
-    text: await explainPrescription(prescription.toObject()),
-    generatedAt: new Date(),
-  };
-  await prescription.save();
+  const { plainLanguageExplanation } = await Prescription.findByIdAndUpdate(
+    prescription._id,
+    {
+      $set: {
+        'plainLanguageExplanation.text': await explainPrescription(prescription),
+        'plainLanguageExplanation.generatedAt': new Date(),
+      },
+    },
+    { returnDocument: 'after' }
+  ).lean();
 
   await recordAudit(req, {
     action: 'PRESCRIPTION_EXPLAINED',
     resourceType: 'Prescription',
     resourceId: prescription._id,
   });
-  return sendSuccess(res, prescription.plainLanguageExplanation, 'Plain-language guide ready');
+  return sendSuccess(res, plainLanguageExplanation, 'Plain-language guide ready');
 };

@@ -12,14 +12,17 @@ import { LaboratoryOrder } from '../models/LaboratoryOrder.js';
 import { Patient } from '../models/Patient.js';
 import { Prescription } from '../models/Prescription.js';
 import { cached } from '../utils/cached.js';
-import { clinicTodayInstants, dateOnlyRange } from '../utils/clinicTime.js';
+import { DAY_MS, clinicTodayInstants, dateOnlyRange } from '../utils/clinicTime.js';
+import { toPaise, toRupees } from '../utils/money.js';
 import { releasedToPatient } from './labService.js';
 import { getWaitAccuracy, withWaits } from './waitTimeService.js';
 
 const MAX_PENDING_LOADED = 100;
 const MAX_PENDING_SHOWN = 10;
+const TREND_DAYS = 14;
 
-const { ARRIVED, BOOKED, COMPLETED, IN_CONSULTATION } = APPOINTMENT_STATUS;
+const { ARRIVED, BOOKED, CANCELLED, COMPLETED, IN_CONSULTATION, NO_SHOW } = APPOINTMENT_STATUS;
+const UNPAID = Object.freeze([INVOICE_STATUS.PENDING, INVOICE_STATUS.PARTIALLY_PAID]);
 
 // Counting every patient is the slowest part of a dashboard, and the total barely moves.
 const countPatients = cached(() => Patient.countDocuments({ isActive: true }), 60 * 1000);
@@ -38,8 +41,44 @@ const sumPayments = async (match = {}) => {
     { $match: match },
     { $group: { _id: null, total: { $sum: '$paidAmount' } } },
   ]);
-  return row?.total ?? 0;
+  return toRupees(toPaise(row?.total ?? 0));
 };
+
+/** Visits and payments for each of the last days, oldest first, with zeros for quiet days. */
+const getDailyTrend = cached(async () => {
+  const today = dateOnlyRange().$gte.getTime();
+  const span = (TREND_DAYS - 1) * DAY_MS;
+  const paidSince = { 'payments.paidAt': { $gte: new Date(clinicTodayInstants().$gte.getTime() - span) } };
+  const [visits, payments] = await Promise.all([
+    Appointment.aggregate([
+      {
+        $match: {
+          appointmentDate: { $gte: new Date(today - span), $lte: new Date(today) },
+          status: { $nin: [CANCELLED, NO_SHOW] },
+        },
+      },
+      { $group: { _id: { $dateToString: { date: '$appointmentDate', format: '%Y-%m-%d' } }, total: { $sum: 1 } } },
+    ]),
+    Invoice.aggregate([
+      { $match: paidSince },
+      { $project: { 'payments.paidAt': 1, 'payments.amount': 1 } },
+      { $unwind: '$payments' },
+      { $match: paidSince },
+      {
+        $group: {
+          _id: { $dateToString: { date: '$payments.paidAt', format: '%Y-%m-%d', timezone: ENV.CLINIC_TIMEZONE } },
+          total: { $sum: '$payments.amount' },
+        },
+      },
+    ]),
+  ]);
+  const byDay = (rows) => new Map(rows.map(({ _id, total }) => [_id, total]));
+  const [visitsByDay, paidByDay] = [byDay(visits), byDay(payments)];
+  return Array.from({ length: TREND_DAYS }, (_, index) => {
+    const date = new Date(today - span + index * DAY_MS).toISOString().slice(0, 10);
+    return { date, visits: visitsByDay.get(date) ?? 0, collected: toRupees(toPaise(paidByDay.get(date) ?? 0)) };
+  });
+}, 60 * 1000);
 
 /** Today's visits per doctor and status. Counts only: administrators do not see patients. */
 const getWorkloadByDoctor = async () => {
@@ -69,7 +108,7 @@ const getWorkloadByDoctor = async () => {
 };
 
 export const getAdminDashboard = async () => {
-  const [totalPatients, today, activeDoctors, departments, totalRevenue, workload, waitAccuracy] =
+  const [totalPatients, today, activeDoctors, departments, totalRevenue, workload, trend, waitAccuracy] =
     await Promise.all([
       countPatients(),
       countByStatus(Appointment, { appointmentDate: dateOnlyRange() }),
@@ -77,6 +116,7 @@ export const getAdminDashboard = async () => {
       Department.countDocuments({ isActive: true }),
       sumPayments({ status: { $in: [INVOICE_STATUS.PAID, INVOICE_STATUS.PARTIALLY_PAID] } }),
       getWorkloadByDoctor(),
+      getDailyTrend(),
       FEATURES.waitTimes ? getWaitAccuracy() : null,
     ]);
 
@@ -93,6 +133,7 @@ export const getAdminDashboard = async () => {
       totalRevenue,
     },
     workload,
+    trend,
     waitAccuracy,
     system: {
       database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
@@ -161,7 +202,7 @@ export const getReceptionDashboard = async () => {
       .sort({ startTime: 1 })
       .limit(200)
       .lean(),
-    Invoice.countDocuments({ status: { $in: [INVOICE_STATUS.PENDING, INVOICE_STATUS.PARTIALLY_PAID] } }),
+    Invoice.countDocuments({ status: { $in: UNPAID } }),
     countPatients(),
   ]);
 
@@ -198,7 +239,7 @@ export const getLabDashboard = async () => {
 export const getPatientDashboard = async ({ patientId }) => {
   if (!patientId) {
     return {
-      kpis: { upcomingCount: 0, activePrescriptions: 0, releasedLabReports: 0, unpaidInvoices: 0 },
+      kpis: { upcomingCount: 0, activePrescriptions: 0, releasedLabReports: 0, unpaidInvoices: 0, amountDue: 0 },
       upcomingAppointments: [],
     };
   }
@@ -208,7 +249,7 @@ export const getPatientDashboard = async ({ patientId }) => {
     appointmentDate: { $gte: dateOnlyRange().$gte },
     status: { $in: [BOOKED, ARRIVED, IN_CONSULTATION] },
   };
-  const [upcomingAppointments, upcomingCount, activePrescriptions, releasedLabReports, unpaidInvoices] =
+  const [upcomingAppointments, upcomingCount, activePrescriptions, releasedLabReports, unpaid] =
     await Promise.all([
       Appointment.find(upcoming)
         .populate(withDoctor)
@@ -218,14 +259,12 @@ export const getPatientDashboard = async ({ patientId }) => {
       Appointment.countDocuments(upcoming),
       Prescription.countDocuments({ patientId, status: 'active' }),
       LaboratoryOrder.countDocuments(releasedToPatient(patientId)),
-      Invoice.countDocuments({
-        patientId,
-        status: { $in: [INVOICE_STATUS.PENDING, INVOICE_STATUS.PARTIALLY_PAID] },
-      }),
+      Invoice.find({ patientId, status: { $in: UNPAID } }).select('balanceAmount').lean(),
     ]);
 
+  const amountDue = toRupees(unpaid.reduce((sum, { balanceAmount }) => sum + toPaise(balanceAmount), 0));
   return {
-    kpis: { upcomingCount, activePrescriptions, releasedLabReports, unpaidInvoices },
+    kpis: { upcomingCount, activePrescriptions, releasedLabReports, unpaidInvoices: unpaid.length, amountDue },
     upcomingAppointments,
   };
 };

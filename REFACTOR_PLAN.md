@@ -16,9 +16,9 @@ Working checklist. Line numbers refer to the starting commit, `7273e69`.
 
 ## Phase 2: JavaScript only, and one place per thing
 
-- [ ] Confirm no `.ts`, `.tsx`, `.d.ts`, `tsconfig*`, `tsc` or direct TypeScript package
-- [ ] Remove the `components/ui/index.js` barrel; import each component from its own file
-- [ ] Rename `api/index.js` and `constants/index.js`, which hold real code, so no `index.js` looks like a barrel
+- [x] Confirm no `.ts`, `.tsx`, `.d.ts`, `tsconfig*`, `tsc` or direct TypeScript package
+- [x] Remove the `components/ui/index.js` barrel; import each component from its own file
+- [x] Rename `api/index.js` and `constants/index.js`, which hold real code, so no `index.js` looks like a barrel
 
 `@types/*` entries that remain in `package-lock.json` belong to Mongoose, Vite's React plugin and ESLint.
 They cannot be removed without removing those packages. Nothing in this repository uses them.
@@ -26,31 +26,31 @@ They cannot be removed without removing those packages. Nothing in this reposito
 ## Phase 3: backend
 
 Security and clinical integrity
-- [ ] `prescriptionController.js:99`, `labController.js:59`: `doctorId` from the request decides who ordered. Use the signed-in doctor only
-- [ ] `prescriptionController.js:101`: prescriptions can be added to a signed visit, or another doctor's. Require the doctor's own unsigned visit
-- [ ] `encounterController.js:141-173`: an AI summary can be created or approved after signing, including when the visit is signed while the text is being generated. Check and write in one step
-- [ ] `encounterController.js:16-139`, `appointmentController.js:199`: a doctor can write to, sign or move another doctor's visit. Make these own-only and say so in `permissions.js`; reading stays clinic-wide
-- [ ] `userController.js:93`: deactivating a doctor's account leaves them bookable. Update the doctor record too
-- [ ] `env.js:48`: a missing `AUDIT_SEAL_KEY` silently turns sealing off in production. Refuse to start
-- [ ] `patientRoutes.js:58`: the pre-visit summary borrows the "write notes" permission. Give it its own
+- [x] `prescriptionController.js:99`, `labController.js:59`: `doctorId` from the request decides who ordered. Use the signed-in doctor only
+- [x] `prescriptionController.js:101`: prescriptions can be added to a signed visit, or another doctor's. Require the doctor's own unsigned visit
+- [x] `encounterController.js:141-173`: an AI summary can be created or approved after signing, including when the visit is signed while the text is being generated. Check and write in one step
+- [x] `encounterController.js:16-139`, `appointmentController.js:199`: a doctor can write to, sign or move another doctor's visit. Make these own-only and say so in `permissions.js`; reading stays clinic-wide
+- [x] `userController.js:93`: deactivating a doctor's account leaves them bookable. Update the doctor record too
+- [x] `env.js:48`: a missing `AUDIT_SEAL_KEY` silently turns sealing off in production. Refuse to start
+- [x] `patientRoutes.js:58`: the pre-visit summary borrows the "write notes" permission. Give it its own
 
 Data
-- [ ] `billingController.js:52`, `labController.js:58`: linked visits are not checked against the patient
-- [ ] `authController.js:68`: sign-up makes a second record for someone the clinic already knows. Refuse, and let reception hand out a one-time code that links the account to the existing record
-- [ ] `patientController.js:56`: sending the registration form twice at once can create two patients
-- [ ] `schedulingService.js:137`: a walk-in at 23:59 gets a visit that ends when it starts
-- [ ] `billingController.js:21`: money is rounded as decimals. Calculate in whole paise
-- [ ] `aiService.js:39`: the summary claims "on room air" and leaves out temperature, weight, height and BMI
-- [ ] `Patient.js` address: country defaults to USA
+- [x] `billingController.js:52`, `labController.js:58`: linked visits are not checked against the patient
+- [x] `authController.js:68`: sign-up makes a second record for someone the clinic already knows. Refuse, and let reception hand out a one-time code that links the account to the existing record
+- [x] `patientController.js:56`: sending the registration form twice at once can create two patients
+- [x] `schedulingService.js:137`: a walk-in at 23:59 gets a visit that ends when it starts
+- [x] `billingController.js:21`: money is rounded as decimals. Calculate in whole paise
+- [x] `aiService.js:39`: the summary claims "on room air" and leaves out temperature, weight, height and BMI
+- [x] `Patient.js` address: country defaults to USA
 
 Speed and robustness
-- [ ] `missedCareService.js:76`: loads every later appointment, with no date limit
-- [ ] `patientController.js:215`: "more history" can be wrong when a page is exactly full
-- [ ] `encounterController.js:24`: loads whole patient records where a few fields are used
-- [ ] `index.js`: no handling of unhandled rejections or a busy port; shutdown can hang
-- [ ] `db.js`: connection pool left at 100
-- [ ] No general rate limit; the paid AI endpoints can be called without limit
-- [ ] A malformed ID in the address answers 422; use 400
+- [x] `missedCareService.js:76`: loads every later appointment, with no date limit
+- [x] `patientController.js:215`: "more history" can be wrong when a page is exactly full
+- [x] `encounterController.js:24`: loads whole patient records where a few fields are used
+- [x] `index.js`: no handling of unhandled rejections or a busy port; shutdown can hang
+- [x] `db.js`: connection pool left at 100
+- [x] No general rate limit; the paid AI endpoints can be called without limit
+- [x] A malformed ID in the address answers 422; use 400
 
 ## Phase 4: frontend
 

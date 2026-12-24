@@ -6,6 +6,7 @@ import { AppError } from '../utils/AppError.js';
  */
 export const validate = (schemas) => (req, res, next) => {
   const details = [];
+  let status = 422;
 
   for (const part of ['params', 'query', 'body']) {
     if (!schemas[part]) continue;
@@ -13,6 +14,7 @@ export const validate = (schemas) => (req, res, next) => {
     if (result.success) {
       req[part] = result.data;
     } else {
+      if (part === 'params') status = 400; // the address itself is malformed
       for (const issue of result.error.issues) {
         details.push({ field: issue.path.join('.'), message: issue.message });
       }
@@ -20,7 +22,7 @@ export const validate = (schemas) => (req, res, next) => {
   }
 
   if (details.length > 0) {
-    return next(new AppError(details[0].message, 422, details));
+    return next(new AppError(details[0].message, status, details));
   }
   return next();
 };

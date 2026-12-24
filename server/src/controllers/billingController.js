@@ -1,5 +1,7 @@
 import { INVOICE_STATUS, ROLES } from '../constants/domain.js';
 import { PATIENT_BILLING, withName, withPatient } from '../constants/projections.js';
+import { Appointment } from '../models/Appointment.js';
+import { Encounter } from '../models/Encounter.js';
 import { Invoice } from '../models/Invoice.js';
 import { Patient } from '../models/Patient.js';
 import { recordAudit } from '../services/auditService.js';
@@ -8,7 +10,7 @@ import { publishLive } from '../services/liveService.js';
 import { notify } from '../services/notificationService.js';
 import { nextInvoiceNumber, nextReceiptNumber } from '../services/sequenceService.js';
 import { AppError, notFound } from '../utils/AppError.js';
-import { money } from '../utils/money.js';
+import { money, toPaise, toRupees } from '../utils/money.js';
 import { paginate } from '../utils/query.js';
 import { sendSuccess } from '../utils/response.js';
 
@@ -17,8 +19,6 @@ const details = [
   { path: 'appointmentId', select: 'appointmentNumber appointmentDate' },
   withName('createdBy'),
 ];
-
-const roundMoney = (amount) => Math.round((amount + Number.EPSILON) * 100) / 100;
 
 export const listInvoices = async (req, res) => {
   const { patientId, status, page, limit } = req.query;
@@ -50,19 +50,33 @@ export const getInvoiceById = async (req, res) => {
 };
 
 export const createInvoice = async (req, res) => {
-  const { patientId, appointmentId, encounterId, discount = 0, tax = 0 } = req.body;
-  const patient = await Patient.findById(patientId).select('userId').lean();
+  const { patientId, appointmentId, encounterId } = req.body;
+  const [patient, appointment, encounter] = await Promise.all([
+    Patient.findById(patientId).select('userId').lean(),
+    appointmentId && Appointment.exists({ _id: appointmentId, patientId }),
+    encounterId && Encounter.exists({ _id: encounterId, patientId }),
+  ]);
   if (!patient) throw notFound('Patient');
+  if ((appointmentId && !appointment) || (encounterId && !encounter)) {
+    throw new AppError('This visit does not belong to the selected patient.', 422);
+  }
 
   // Amounts are always worked out here; totals sent by the browser are ignored.
-  const items = req.body.items.map(({ quantity = 1, ...item }) => ({
+  const lines = req.body.items.map(({ quantity = 1, unitPrice, ...item }) => ({
     ...item,
     quantity,
-    amount: roundMoney(quantity * item.unitPrice),
+    unitPaise: toPaise(unitPrice),
   }));
-  const subtotal = roundMoney(items.reduce((sum, item) => sum + item.amount, 0));
-  if (discount > subtotal) throw new AppError('The discount cannot be more than the subtotal.', 422);
-  const totalAmount = roundMoney(subtotal - discount + tax);
+  const items = lines.map(({ unitPaise, ...item }) => ({
+    ...item,
+    unitPrice: toRupees(unitPaise),
+    amount: toRupees(item.quantity * unitPaise),
+  }));
+  const subtotalPaise = lines.reduce((sum, { quantity, unitPaise }) => sum + quantity * unitPaise, 0);
+  const discountPaise = toPaise(req.body.discount ?? 0);
+  const taxPaise = toPaise(req.body.tax ?? 0);
+  if (discountPaise > subtotalPaise) throw new AppError('The discount cannot be more than the subtotal.', 422);
+  const totalAmount = toRupees(subtotalPaise - discountPaise + taxPaise);
 
   const { record: invoice, isRepeat } = await createOnce(
     Invoice,
@@ -75,9 +89,9 @@ export const createInvoice = async (req, res) => {
         appointmentId,
         encounterId,
         items,
-        subtotal,
-        discount,
-        tax,
+        subtotal: toRupees(subtotalPaise),
+        discount: toRupees(discountPaise),
+        tax: toRupees(taxPaise),
         totalAmount,
         paidAmount: 0,
         balanceAmount: totalAmount,
@@ -106,7 +120,8 @@ export const createInvoice = async (req, res) => {
 
 export const recordPayment = async (req, res) => {
   const { method = 'cash', transactionReference = '', notes = '' } = req.body;
-  const amount = roundMoney(req.body.amount);
+  const amountPaise = toPaise(req.body.amount);
+  const amount = toRupees(amountPaise);
 
   // A repeat of a payment that already went through returns the invoice as it stands.
   const key = req.body.requestId && requestKey(req.user.userId, req.body.requestId);
@@ -120,7 +135,7 @@ export const recordPayment = async (req, res) => {
   if ([INVOICE_STATUS.PAID, INVOICE_STATUS.CANCELLED].includes(invoice.status)) {
     throw new AppError(`This invoice is already ${invoice.status}.`, 409);
   }
-  if (amount > invoice.balanceAmount) {
+  if (amountPaise > toPaise(invoice.balanceAmount)) {
     throw new AppError(
       `The payment is more than the balance due (${money(invoice.balanceAmount)}).`,
       422
@@ -128,8 +143,9 @@ export const recordPayment = async (req, res) => {
   }
 
   const receiptNumber = await nextReceiptNumber();
-  const paidAmount = roundMoney(invoice.paidAmount + amount);
-  const balanceAmount = roundMoney(invoice.totalAmount - paidAmount);
+  const paidPaise = toPaise(invoice.paidAmount) + amountPaise;
+  const paidAmount = toRupees(paidPaise);
+  const balanceAmount = toRupees(toPaise(invoice.totalAmount) - paidPaise);
 
   // Matching on the previous paidAmount stops two cashiers recording the same payment at once.
   const updated = await Invoice.findOneAndUpdate(

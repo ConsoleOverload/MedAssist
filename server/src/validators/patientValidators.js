@@ -1,6 +1,16 @@
 import { z } from 'zod';
 import { BLOOD_GROUPS, GENDERS } from '../constants/domain.js';
-import { dateOfBirth, email, listQuery, notes, oneOf, optional, optionalText, text } from './common.js';
+import {
+  dateOfBirth,
+  email,
+  listQuery,
+  notes,
+  oneOf,
+  optional,
+  optionalText,
+  requestId,
+  text,
+} from './common.js';
 
 const tagList = (label) => z.array(text(label, 120)).max(50).optional();
 
@@ -34,7 +44,7 @@ const patientFields = {
   insurancePolicyNumber: notes('Policy number', 60),
 };
 
-export const createPatientBody = z.object(patientFields);
+export const createPatientBody = z.object({ requestId, ...patientFields });
 export const updatePatientBody = z.object(patientFields).partial();
 export const patientListQuery = listQuery({ search: optionalText('Search', 100) }, { limit: 20 });
 export const timelineQuery = listQuery({}, { limit: 50 });

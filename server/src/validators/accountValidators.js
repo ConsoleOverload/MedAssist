@@ -25,6 +25,7 @@ export const registerBody = z.object({
   phone: text('Phone number', 30),
   dateOfBirth,
   gender: oneOf('Gender', GENDERS),
+  signUpCode: optionalText('Sign-up code', 20),
   // Accepted so that asking for another role is refused clearly instead of ignored.
   role: optional(z.literal(ROLES.PATIENT, 'Staff accounts are created by a clinic administrator.')),
 });

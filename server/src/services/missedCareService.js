@@ -72,10 +72,14 @@ const findDueFollowUps = async () => {
     .limit(500)
     .lean();
 
+  if (encounters.length === 0) return [];
+
+  const earliestVisit = new Date(Math.min(...encounters.map(({ encounterDate }) => encounterDate.getTime())));
   const [laterVisits, settled] = await Promise.all([
     Appointment.find({
       patientId: { $in: encounters.map((item) => item.patientId?._id) },
       status: { $in: [...ACTIVE_APPOINTMENT_STATUSES, APPOINTMENT_STATUS.COMPLETED] },
+      appointmentDate: { $gt: toDateOnly(clinicDay(earliestVisit)) },
     })
       .select('patientId appointmentDate')
       .lean(),

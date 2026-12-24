@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   createPatient,
+  createSignUpCode,
   getPatientById,
   getPatientCareSummary,
   getPatientTimeline,
@@ -50,7 +51,7 @@ router.put(
 );
 router.get(
   '/:id/care-summary',
-  can('visits.write'),
+  can('careSummary.view'),
   validate({ params: idParams }),
   asyncHandler(getPatientCareSummary)
 );
@@ -60,6 +61,13 @@ router.get(
   validate({ params: idParams, query: timelineQuery }),
   requireOwnPatientRecord,
   asyncHandler(getPatientTimeline)
+);
+
+router.post(
+  '/:id/sign-up-code',
+  can('patients.invite'),
+  validate({ params: idParams }),
+  asyncHandler(createSignUpCode)
 );
 
 export default router;

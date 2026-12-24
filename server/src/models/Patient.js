@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { BLOOD_GROUPS, GENDERS } from '../constants/domain.js';
+import { withRequestKey } from '../services/createOnce.js';
 import { buildSearchKeys } from '../services/patientSearchService.js';
 
 const patientSchema = new mongoose.Schema(
@@ -50,7 +51,7 @@ const patientSchema = new mongoose.Schema(
       city: { type: String, default: '' },
       state: { type: String, default: '' },
       postalCode: { type: String, default: '' },
-      country: { type: String, default: 'USA' },
+      country: { type: String, default: 'India' },
     },
     bloodGroup: {
       type: String,
@@ -76,6 +77,12 @@ const patientSchema = new mongoose.Schema(
     ],
     // Derived from the fields above; see services/patientSearchService.js.
     searchKeys: { type: [String], default: undefined, select: false },
+    // Links an online account to this record; see services/signUpCodeService.js.
+    signUpCode: {
+      type: new mongoose.Schema({ hash: { type: String }, expiresAt: { type: Date } }, { _id: false }),
+      default: undefined,
+      select: false,
+    },
     insuranceProvider: {
       type: String,
       default: '',
@@ -99,6 +106,9 @@ const patientSchema = new mongoose.Schema(
 patientSchema.index({ userId: 1 }, { sparse: true });
 patientSchema.index({ isActive: 1, createdAt: -1 });
 patientSchema.index({ searchKeys: 1 });
+patientSchema.index({ 'signUpCode.hash': 1 }, { sparse: true });
+
+patientSchema.plugin(withRequestKey);
 
 patientSchema.pre('save', function setSearchKeys() {
   this.searchKeys = buildSearchKeys(this);

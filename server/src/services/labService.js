@@ -8,7 +8,7 @@ import { publishLive } from './liveService.js';
  * so unreleased or unverified results never leave the database.
  */
 export const releasedToPatient = (patientId) => ({
-  patientId,
+  patientId: patientId ?? null,
   status: LAB_STATUS.RELEASED,
   verifiedAt: { $ne: null },
   verifiedBy: { $ne: null },

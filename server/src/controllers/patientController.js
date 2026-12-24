@@ -12,9 +12,11 @@ import { Patient } from '../models/Patient.js';
 import { Prescription } from '../models/Prescription.js';
 import { recordAudit } from '../services/auditService.js';
 import { getCareSummary } from '../services/careSummaryService.js';
+import { createOnce } from '../services/createOnce.js';
 import { releasedToPatient } from '../services/labService.js';
-import { buildSearchKeys, patientSearchFilter } from '../services/patientSearchService.js';
+import { buildSearchKeys, patientSearchFilter, samePhoneFilter } from '../services/patientSearchService.js';
 import { nextMrn } from '../services/sequenceService.js';
+import { issueSignUpCode } from '../services/signUpCodeService.js';
 import { AppError, notFound } from '../utils/AppError.js';
 import { paginate } from '../utils/query.js';
 import { sendSuccess } from '../utils/response.js';
@@ -54,30 +56,52 @@ export const getPatientById = async (req, res) => {
 };
 
 export const createPatient = async (req, res) => {
-  const existing = await Patient.findOne({ phone: req.body.phone, isActive: true })
-    .select('mrn firstName lastName')
-    .lean();
-  if (existing) {
-    throw new AppError(
-      `This phone number is already registered to ${existing.firstName} ${existing.lastName} (${existing.mrn}).`,
-      409
-    );
-  }
+  const { requestId, ...details } = req.body;
+  const register = async (requestKey) => {
+    const existing = await Patient.findOne({
+      ...samePhoneFilter(details.phone),
+      isActive: true,
+      // The same form sent twice at once is a repeat, which createOnce recognizes, not a clash.
+      ...(requestKey && { requestKey: { $ne: requestKey } }),
+    })
+      .select('mrn firstName lastName')
+      .lean();
+    if (existing) {
+      throw new AppError(
+        `This phone number is already registered to ${existing.firstName} ${existing.lastName} (${existing.mrn}).`,
+        409
+      );
+    }
+    return Patient.create({ ...details, requestKey, mrn: await nextMrn() });
+  };
 
-  const patient = await Patient.create({ ...req.body, mrn: await nextMrn() });
-  await recordAudit(req, {
-    action: 'PATIENT_CREATE',
-    resourceType: 'Patient',
-    resourceId: patient._id,
-    details: { mrn: patient.mrn },
-  });
-  const created = patient.toObject();
+  const { record: patient, isRepeat } = await createOnce(Patient, { requestId, userId: req.user.userId }, register);
+  if (!isRepeat) {
+    await recordAudit(req, {
+      action: 'PATIENT_CREATE',
+      resourceType: 'Patient',
+      resourceId: patient._id,
+      details: { mrn: patient.mrn },
+    });
+  }
+  const { requestKey: _requestKey, searchKeys: _searchKeys, ...created } = patient.toObject();
   return sendSuccess(
     res,
     isReception(req) ? withoutClinicalFields(created) : created,
     'Patient registered successfully',
     201
   );
+};
+
+/** A one-time code for a patient who was registered at the front desk and wants online access. */
+export const createSignUpCode = async (req, res) => {
+  const { id } = req.params;
+  if (!(await Patient.exists({ _id: id, isActive: true }))) throw notFound('Patient');
+  const issued = await issueSignUpCode(id);
+  if (!issued) throw new AppError('This patient already has an online account.', 409);
+
+  await recordAudit(req, { action: 'PATIENT_SIGN_UP_CODE', resourceType: 'Patient', resourceId: id });
+  return sendSuccess(res, issued, 'Sign-up code created', 201);
 };
 
 export const updatePatient = async (req, res) => {
@@ -118,14 +142,18 @@ export const getPatientTimeline = async (req, res) => {
   const isPatient = req.user.role === ROLES.PATIENT;
   const { page, limit } = req.query;
 
-  const load = (model, filter, sort, fields) =>
-    model
+  let hasMore = false;
+  const load = async (model, filter, sort, fields) => {
+    const rows = await model
       .find({ patientId, ...filter })
       .select(`doctorId status ${fields}`)
       .sort(sort)
       .skip((page - 1) * limit)
-      .limit(limit)
+      .limit(limit + 1) // one extra, only to know whether there are more
       .lean();
+    if (rows.length > limit) hasMore = true;
+    return rows.slice(0, limit);
+  };
 
   const [appointments, encounters, prescriptions, labOrders] = await Promise.all([
     load(Appointment, {}, { appointmentDate: -1 }, 'appointmentDate startTime endTime reason'),
@@ -212,6 +240,5 @@ export const getPatientTimeline = async (req, res) => {
     resourceId: patientId,
   });
 
-  const hasMore = [appointments, encounters, prescriptions, labOrders].some((rows) => rows.length === limit);
   return sendSuccess(res, events, 'Timeline retrieved', 200, { page, limit, hasMore });
 };

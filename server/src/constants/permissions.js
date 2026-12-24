@@ -6,12 +6,16 @@ const { ADMIN, DOCTOR, RECEPTIONIST, LAB_TECHNICIAN, PATIENT } = ROLES;
  * Who may do what. This is the only place where access is decided: routes ask for a permission
  * by name, and administrators see this same list under Staff > What each role can do.
  *
- * `roles` may do it for any record. `own` may do it only for records that belong to them,
- * which the controllers enforce as part of the database query.
+ * `roles` may do it for any record. `own` may do it only for records that belong to them, which
+ * the controllers enforce: a patient's own record, or a doctor's own visits and schedule.
+ *
+ * Doctors can read every patient's history and sign any lab result, because colleagues cover for
+ * each other. They cannot write in, sign or move another doctor's visit.
  */
 export const PERMISSIONS = Object.freeze({
   // Front desk
   'patients.register': { group: 'Front desk', label: 'Register new patients', roles: [RECEPTIONIST] },
+  'patients.invite': { group: 'Front desk', label: 'Give a patient online access', roles: [RECEPTIONIST] },
   'patients.find': { group: 'Front desk', label: 'Search for patients', roles: [RECEPTIONIST, DOCTOR] },
   'patients.view': {
     group: 'Front desk',
@@ -36,8 +40,8 @@ export const PERMISSIONS = Object.freeze({
   'visits.changeStatus': {
     group: 'Front desk',
     label: 'Move visits along, or cancel them',
-    roles: [RECEPTIONIST, DOCTOR],
-    own: [PATIENT],
+    roles: [RECEPTIONIST],
+    own: [DOCTOR, PATIENT],
   },
   'billing.manage': {
     group: 'Front desk',
@@ -54,8 +58,9 @@ export const PERMISSIONS = Object.freeze({
 
   // Clinical care
   'history.view': { group: 'Clinical care', label: 'See medical history', roles: [DOCTOR], own: [PATIENT] },
-  'visits.write': { group: 'Clinical care', label: 'Write and sign visit notes', roles: [DOCTOR] },
-  'prescriptions.issue': { group: 'Clinical care', label: 'Issue prescriptions', roles: [DOCTOR] },
+  'careSummary.view': { group: 'Clinical care', label: 'See the summary before a visit', roles: [DOCTOR] },
+  'visits.write': { group: 'Clinical care', label: 'Write and sign visit notes', roles: [], own: [DOCTOR] },
+  'prescriptions.issue': { group: 'Clinical care', label: 'Issue prescriptions', roles: [], own: [DOCTOR] },
   'prescriptions.view': {
     group: 'Clinical care',
     label: 'See prescriptions',
