@@ -42,7 +42,7 @@ export const LabReportPrintModal = ({ report, onClose }) => {
           <p className="whitespace-pre-line">{report.technicianNotes}</p>
         </section>
       )}
-      <section className="mt-10 flex justify-between gap-6">
+      <section className="signatures mt-10 flex justify-between gap-6">
         <SignatureLine name={report.resultsEnteredBy?.name ?? '—'} role="Results entered by" />
         <SignatureLine name={report.verifiedBy?.name ?? '—'} role={`Verified ${formatDateTime(report.verifiedAt)}`} />
       </section>

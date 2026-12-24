@@ -135,7 +135,7 @@
 @media print {
   @page {
     size: auto;
-    margin: 14mm;
+    margin: 12mm;
   }
 
   body {
@@ -155,5 +155,15 @@
 
   .print-document thead {
     display: table-header-group;
+  }
+
+  .print-document :is(th, td) {
+    padding-block: 0.25rem;
+  }
+
+  /* Signatures on a page of their own would not show whose report they belong to. */
+  .print-document .signatures {
+    margin-top: 1.5rem;
+    break-before: avoid;
   }
 }

@@ -77,7 +77,7 @@ export const PrescriptionPrintModal = ({ prescription, onClose, autoPrint }) => 
             </section>
           )
       )}
-      <section className="mt-10 flex justify-end">
+      <section className="signatures mt-10 flex justify-end">
         <SignatureLine name={doctorName(doctor)} role="Prescriber" />
       </section>
     </PrintModal>

@@ -1,6 +1,6 @@
 # Refactor plan: `refactor/medassist-v2`
 
-Working checklist. Line numbers refer to the starting commit, `7273e69`.
+Completed. Line numbers refer to the starting commit, `7273e69`.
 
 ## Baseline
 
@@ -69,10 +69,32 @@ Speed and robustness
 
 ## Phase 5: verification
 
-- [ ] Tests for every backend fix; lint; build; audit
-- [ ] All five roles in a real browser, desktop and phone, with a clean console
-- [ ] Bundle sizes and server memory, before and after
-- [ ] Commit authorship
+- [x] Tests for every backend fix; lint; build; audit
+- [x] All five roles in a real browser, desktop and phone, with a clean console
+- [x] Bundle sizes and server memory, before and after
+- [x] Commit authorship
+
+Found while verifying, and fixed
+- [x] Printed lab reports left the signatures alone on a second page, without the patient's name
+
+## Results
+
+| Measure | Before | After |
+| :--- | :--- | :--- |
+| Icon font | 1,115 kB | 10 kB |
+| App code changed by a release (compressed) | 74.3 kB | 15.4 kB, with libraries cached apart (60.2 kB) |
+| Doctor dashboard code (compressed) | 23.5 kB | 8.3 kB, and 16.5 kB more for the visit screen |
+| Tests | 100 | 120 |
+| Server memory, idle | 86 MB | 87 MB (no real change) |
+| Typical response, 8 at a time | 28 ms | 28 ms (no real change) |
+
+Memory and response times were measured on this computer with the small demo database.
+
+## Before deploying
+
+- `AUDIT_SEAL_KEY` must be set on the server, or it will not start. Never change a key that is in use.
+- A doctor deactivated before this version stays bookable until the account is activated and deactivated once more.
+- New indexes build by themselves at the first start. Nothing stored is changed.
 
 ## Looked at and left alone
 
