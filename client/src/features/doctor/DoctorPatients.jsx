@@ -18,12 +18,12 @@ export const DoctorPatients = () => {
   const [page, setPage] = useState(1);
   const search = useDebounce(text.trim());
 
-  const { data, loading, error, reload } = useApi(['patients', search, page], () =>
-    patientApi.list({ search, page, limit: 20 })
+  const { data, loading, error, reload } = useApi(['patients', search, page], (options) =>
+    patientApi.list({ search, page, limit: 20 }, options)
   );
   // ?patient=ID opens that history, so the search box in the header can link here.
   const openId = params.get('patient');
-  const openPatient = useApi(openId ? ['patient', openId] : null, () => patientApi.getById(openId));
+  const openPatient = useApi(openId ? ['patient', openId] : null, (options) => patientApi.getById(openId, options));
 
   return (
     <>

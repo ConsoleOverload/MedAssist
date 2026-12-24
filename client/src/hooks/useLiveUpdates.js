@@ -25,7 +25,7 @@ const readTopics = async (response) => {
   }
 };
 
-/** Stays connected until aborted, reconnecting whenever the connection drops. */
+/** Stays connected until aborted or signed out, reconnecting whenever the connection drops. */
 const keepConnected = async (signal, onConnected) => {
   let failures = 0;
   while (!signal.aborted) {
@@ -35,7 +35,8 @@ const keepConnected = async (signal, onConnected) => {
       setLive(true);
       onConnected();
       await readTopics(response);
-    } catch {
+    } catch (error) {
+      if (error.status === 401) return; // signed out: the caller connects again after signing in
       failures += 1;
     }
     if (signal.aborted) return;

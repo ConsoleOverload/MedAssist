@@ -24,8 +24,8 @@ export const AuditLogsPage = () => {
   const [outcome, setOutcome] = useState('');
   const [page, setPage] = useState(1);
   const action = useDebounce(text.trim());
-  const { data, loading, error, reload } = useApi(['audit', action, outcome, page], () =>
-    adminApi.listAuditLogs({ action, outcome, page, limit: 50 })
+  const { data, loading, error, reload } = useApi(['audit', action, outcome, page], (options) =>
+    adminApi.listAuditLogs({ action, outcome, page, limit: 50 }, options)
   );
 
   return (

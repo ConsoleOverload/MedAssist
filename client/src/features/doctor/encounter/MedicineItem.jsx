@@ -53,7 +53,7 @@ export const MedicineItem = ({ medicine, isOpen, showMissing, onOpen, onClose, o
   return (
     <li ref={ref} {...target} className="scroll-mb-28 scroll-mt-56 space-y-4 rounded-lg border-2 border-primary bg-surface-container-lowest p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-lg font-bold">{name}</p>
+        <p className="text-lg font-semibold">{name}</p>
         {remove}
       </div>
       <ChoiceChips

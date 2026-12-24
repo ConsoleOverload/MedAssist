@@ -3,7 +3,7 @@ import { Button } from '../../../components/ui/Button.jsx';
 import { Textarea } from '../../../components/ui/Form.jsx';
 
 /** An AI-drafted visit summary that stays a draft until the clinician has read and approved it. */
-export const AiSummary = ({ summary, isSigned, isBusy, busy, onGenerate, onApprove }) => {
+export const AiSummary = ({ summary, isSigned, isBusy, isRunning, onGenerate, onApprove }) => {
   const status = summary?.status ?? 'none';
   const [text, setText] = useState(summary?.generatedText ?? '');
 
@@ -19,8 +19,13 @@ export const AiSummary = ({ summary, isSigned, isBusy, busy, onGenerate, onAppro
             ? 'No summary was created for this visit.'
             : 'Drafts a short summary from the notes you have written. The patient sees it only after you approve it.'}
         </p>
-      ) : status === 'approved_by_clinician' ? (
-        <p className="whitespace-pre-line text-sm">{summary.generatedText}</p>
+      ) : isSigned || status === 'approved_by_clinician' ? (
+        <>
+          {status !== 'approved_by_clinician' && (
+            <p className="mb-2 text-sm font-medium">Not approved before signing, so the patient does not see it.</p>
+          )}
+          <p className="whitespace-pre-line text-sm">{summary.generatedText}</p>
+        </>
       ) : (
         <Textarea
           label="Check and correct before approving"
@@ -30,13 +35,13 @@ export const AiSummary = ({ summary, isSigned, isBusy, busy, onGenerate, onAppro
         />
       )}
       <div className="mt-3 flex flex-wrap gap-2 empty:hidden">
-        {status === 'unapproved_draft' && (
-          <Button icon="verified" disabled={isBusy || !text.trim()} isLoading={busy === 'approve'} onClick={() => onApprove(text)}>
+        {!isSigned && status === 'unapproved_draft' && (
+          <Button icon="verified" disabled={isBusy || !text.trim()} isLoading={isRunning('approve')} onClick={() => onApprove(text)}>
             Approve summary
           </Button>
         )}
         {!isSigned && (
-          <Button variant="outline" icon="auto_awesome" disabled={isBusy} isLoading={busy === 'summary'} onClick={onGenerate}>
+          <Button variant="outline" icon="auto_awesome" disabled={isBusy} isLoading={isRunning('summary')} onClick={onGenerate}>
             {status === 'none' ? 'Draft summary' : 'Draft again'}
           </Button>
         )}

@@ -3,45 +3,47 @@ import { api } from './client.js';
 export const authApi = {
   login: (credentials) => api.post('/auth/login', credentials),
   register: (details) => api.post('/auth/register', details),
-  getMe: () => api.get('/auth/me'),
+  getMe: (options) => api.get('/auth/me', undefined, options),
   logout: () => api.post('/auth/logout'),
 };
 
 export const dashboardApi = {
   /** Returns the figures for the signed-in user's own role. */
-  getStats: () => api.get('/dashboard/stats'),
+  getStats: (options) => api.get('/dashboard/stats', undefined, options),
 };
 
 export const patientApi = {
-  list: (params) => api.list('/patients', params),
-  getById: (id) => api.get(`/patients/${id}`),
+  list: (params, options) => api.list('/patients', params, options),
+  getById: (id, options) => api.get(`/patients/${id}`, undefined, options),
   create: (data) => api.post('/patients', data),
-  getTimeline: (id) => api.get(`/patients/${id}/timeline`),
-  getCareSummary: (id) => api.get(`/patients/${id}/care-summary`),
+  /** A one-time code with which this patient can link an online account to their record. */
+  createSignUpCode: (id) => api.post(`/patients/${id}/sign-up-code`),
+  getTimeline: (id, options) => api.get(`/patients/${id}/timeline`, undefined, options),
+  getCareSummary: (id, options) => api.get(`/patients/${id}/care-summary`, undefined, options),
 };
 
 export const doctorApi = {
-  list: () => api.get('/doctors'),
-  getSlots: (id, date) => api.get(`/doctors/${id}/slots`, { date }),
+  list: (options) => api.get('/doctors', undefined, options),
+  getSlots: (id, date, options) => api.get(`/doctors/${id}/slots`, { date }, options),
 };
 
 export const appointmentApi = {
-  list: (params) => api.list('/appointments', params),
+  list: (params, options) => api.list('/appointments', params, options),
   /** The signed-in patient's place in the queue, or null when they are not waiting. */
-  getMyWait: () => api.get('/appointments/my-wait'),
+  getMyWait: (options) => api.get('/appointments/my-wait', undefined, options),
   book: (data) => api.post('/appointments/book', data),
   updateStatus: (id, status, extra) => api.patch(`/appointments/${id}/status`, { status, ...extra }),
 };
 
 export const attentionApi = {
-  list: () => api.get('/attention'),
+  list: (options) => api.get('/attention', undefined, options),
   settleFollowUp: (encounterId, reason) => api.post(`/attention/follow-ups/${encounterId}/settle`, { reason }),
 };
 
 export const encounterApi = {
-  getByAppointment: (appointmentId) => api.get(`/encounters/appointment/${appointmentId}`),
+  getByAppointment: (appointmentId, options) => api.get(`/encounters/appointment/${appointmentId}`, undefined, options),
   /** The medicines and diagnoses the signed-in doctor uses most. */
-  getUsualChoices: () => api.get('/encounters/usual'),
+  getUsualChoices: (options) => api.get('/encounters/usual', undefined, options),
   saveDraft: (id, data) => api.put(`/encounters/${id}/draft`, data),
   finalize: (id, revision) => api.post(`/encounters/${id}/finalize`, { revision }),
   generateSummary: (id) => api.post(`/encounters/${id}/ai-summary`),
@@ -49,14 +51,15 @@ export const encounterApi = {
 };
 
 export const prescriptionApi = {
-  list: (params) => api.list('/prescriptions', params),
+  list: (params, options) => api.list('/prescriptions', params, options),
   create: (data) => api.post('/prescriptions', data),
-  checkSafety: (patientId, medicines) => api.post('/prescriptions/check', { patientId, medicines }),
+  checkSafety: (patientId, medicines, options) =>
+    api.post('/prescriptions/check', { patientId, medicines }, options),
   explain: (id) => api.post(`/prescriptions/${id}/explain-ai`),
 };
 
 export const labApi = {
-  list: (params) => api.list('/lab', params),
+  list: (params, options) => api.list('/lab', params, options),
   create: (data) => api.post('/lab', data),
   collectSample: (id, accessionNumber) => api.patch(`/lab/${id}/collect-sample`, { accessionNumber }),
   startProcessing: (id) => api.patch(`/lab/${id}/start-processing`),
@@ -66,29 +69,29 @@ export const labApi = {
 };
 
 export const billingApi = {
-  list: (params) => api.list('/billing', params),
+  list: (params, options) => api.list('/billing', params, options),
   create: (data) => api.post('/billing', data),
   recordPayment: (id, data) => api.post(`/billing/${id}/payments`, data),
 };
 
 export const notificationApi = {
-  getMine: () => api.get('/notifications'),
+  getMine: (options) => api.get('/notifications', undefined, options),
   markAsRead: (id) => api.patch(`/notifications/${id}/read`),
 };
 
 export const adminApi = {
-  listUsers: (params) => api.list('/users', params),
-  listPermissions: () => api.get('/users/permissions'),
+  listUsers: (params, options) => api.list('/users', params, options),
+  listPermissions: (options) => api.get('/users/permissions', undefined, options),
   createStaff: (data) => api.post('/users/staff', data),
   toggleUserStatus: (id) => api.patch(`/users/${id}/toggle-status`),
   verifyAudit: (receipt) => api.post('/audit/verify', { receipt }),
-  listAuditLogs: (params) => api.list('/audit', params),
+  listAuditLogs: (params, options) => api.list('/audit', params, options),
 };
 
 export const catalogApi = {
-  listDepartments: () => api.get('/departments'),
+  listDepartments: (options) => api.get('/departments', undefined, options),
   createDepartment: (data) => api.post('/departments', data),
-  listServices: () => api.get('/services'),
+  listServices: (options) => api.get('/services', undefined, options),
   createService: (data) => api.post('/services', data),
   updateService: (id, data) => api.put(`/services/${id}`, data),
   removeService: (id) => api.delete(`/services/${id}`),

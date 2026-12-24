@@ -34,7 +34,7 @@ export const RoleGuide = () => {
         {ROLE_ORDER.map((role) => {
           const { label, icon, summary, limits } = ROLE_INFO[role];
           return (
-            <li key={role} className="rounded-xl border border-surface-container-high bg-surface-container-lowest p-4 shadow-card">
+            <li key={role} className="rounded-xl border border-surface-container-high bg-surface-container-lowest p-4">
               <p className="flex items-center gap-2 font-semibold text-primary">
                 <Icon name={icon} />
                 {label}

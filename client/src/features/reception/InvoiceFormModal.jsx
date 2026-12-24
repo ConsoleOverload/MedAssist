@@ -8,7 +8,7 @@ import { Modal } from '../../components/ui/Modal.jsx';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
 import { useRequestId } from '../../hooks/useRequestId.js';
-import { money } from '../../utils/format.js';
+import { money, toPaise } from '../../utils/format.js';
 
 const CATEGORY_OPTIONS = [
   { value: 'consultation', label: 'Consultation' },
@@ -25,7 +25,7 @@ const newLine = (values = {}) => {
   return { id: nextLineId, description: '', category: 'consultation', quantity: 1, unitPrice: '', ...values };
 };
 
-const lineTotal = ({ quantity, unitPrice }) => (Number(quantity) || 0) * (Number(unitPrice) || 0);
+const linePaise = ({ quantity, unitPrice }) => (Number(quantity) || 0) * toPaise(unitPrice);
 
 export const InvoiceFormModal = ({ onClose, onCreated }) => {
   const services = useApi('services', catalogApi.listServices);
@@ -50,8 +50,7 @@ export const InvoiceFormModal = ({ onClose, onCreated }) => {
     setLines((previous) => [...previous.filter((item) => item.description || item.unitPrice !== ''), line]);
   };
 
-  const subtotal = lines.reduce((sum, line) => sum + lineTotal(line), 0);
-  const total = subtotal - (Number(discount) || 0);
+  const total = (lines.reduce((sum, line) => sum + linePaise(line), 0) - toPaise(discount)) / 100;
 
   const onSubmit = (event) => {
     event.preventDefault();
@@ -94,7 +93,7 @@ export const InvoiceFormModal = ({ onClose, onCreated }) => {
       footer={
         <>
           <p className="mr-auto text-sm">
-            Total <span className="data ml-1 text-lg font-bold text-primary">{money(Math.max(0, total))}</span>
+            Total <span className="data ml-1 text-lg font-semibold text-primary">{money(Math.max(0, total))}</span>
           </p>
           <Button variant="outline" onClick={onClose}>
             Cancel

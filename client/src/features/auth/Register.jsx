@@ -12,7 +12,7 @@ import { AuthLayout } from './AuthLayout.jsx';
 
 const Register = () => {
   const { user, register } = useAuth();
-  const form = useForm({ name: '', email: '', phone: '', dateOfBirth: '', gender: '', password: '' });
+  const form = useForm({ name: '', email: '', phone: '', dateOfBirth: '', gender: '', password: '', signUpCode: '' });
   const [error, setError] = useState('');
   const [isBusy, setIsBusy] = useState(false);
 
@@ -73,6 +73,13 @@ const Register = () => {
           />
           <Select label="Gender" placeholder="Choose" options={GENDER_OPTIONS} required {...form.bind('gender')} />
         </div>
+        <Input
+          label="Sign-up code (optional)"
+          hint="Only if the front desk gave you one. It connects your existing records."
+          autoComplete="off"
+          inputClassName="data uppercase"
+          {...form.bind('signUpCode')}
+        />
         <Input
           label="Password"
           type="password"

@@ -8,7 +8,7 @@ import { Icon } from '../ui/Icon.jsx';
 
 const MIN_LENGTH = 2;
 
-/** Finds any patient by name, MRN or phone. Arrow keys and Enter work; Ctrl/⌘+K focuses it. */
+/** Finds any patient by name, MRN or phone. Arrow keys and Enter work; / or Ctrl+K focuses it. */
 export const PatientSearch = ({ onSelect, id, hasShortcut = true, autoFocus = false, invalid = false }) => {
   const [text, setText] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -18,15 +18,17 @@ export const PatientSearch = ({ onSelect, id, hasShortcut = true, autoFocus = fa
 
   const term = useDebounce(text.trim(), 250);
   const isSearching = term.length >= MIN_LENGTH;
-  const { data, loading, error } = useApi(isSearching ? ['patient-search', term] : null, () =>
-    patientApi.list({ search: term, limit: 8 })
+  const { data, loading, error } = useApi(isSearching ? ['patient-search', term] : null, (options) =>
+    patientApi.list({ search: term, limit: 8 }, options)
   );
   const results = data?.items ?? [];
 
   useEffect(() => {
     if (!hasShortcut) return undefined;
     const onKey = (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      const isTyping = event.target.closest?.('input, textarea, select, dialog, [contenteditable]');
+      const isSlash = event.key === '/' && !isTyping && !event.ctrlKey && !event.metaKey && !event.altKey;
+      if (isSlash || ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k')) {
         event.preventDefault();
         inputRef.current.focus();
       }
@@ -77,7 +79,7 @@ export const PatientSearch = ({ onSelect, id, hasShortcut = true, autoFocus = fa
         aria-activedescendant={isOpen && results[highlighted] ? `${listId}-${highlighted}` : undefined}
         autoComplete="off"
         autoFocus={autoFocus}
-        placeholder="Name, MRN or phone"
+        placeholder={hasShortcut ? 'Name, MRN or phone  ( / )' : 'Name, MRN or phone'}
         className={clsx('field-control !pl-9', invalid && '!border-error')}
         value={text}
         onChange={(event) => {

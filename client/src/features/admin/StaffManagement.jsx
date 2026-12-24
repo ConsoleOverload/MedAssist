@@ -33,10 +33,10 @@ export const StaffManagement = () => {
   const [isAdding, setIsAdding] = useState(false);
   const [deactivating, setDeactivating] = useState(null);
   const search = useDebounce(text.trim());
-  const { run, busy, isBusy } = useAction();
+  const { run, isRunning, isBusy } = useAction({ independent: true });
   const { data, loading, error, reload } = useApi(
     tab === 'roles' ? null : ['users', tab, search, role, page],
-    () => adminApi.listUsers({ type: tab, search, role, page, limit: 20 })
+    (options) => adminApi.listUsers({ type: tab, search, role, page, limit: 20 }, options)
   );
 
   const toggle = async (user) => {
@@ -147,7 +147,7 @@ export const StaffManagement = () => {
                     <Button
                       variant="outline"
                       size="sm"
-                      isLoading={busy === user._id}
+                      isLoading={isRunning(user._id)}
                       onClick={() => (user.isActive ? setDeactivating(user) : toggle(user))}
                     >
                       {user.isActive ? 'Deactivate' : 'Activate'}

@@ -69,7 +69,7 @@ export const PaymentModal = ({ invoice, onClose, onPaid }) => {
       <form id="payment-form" onSubmit={onSubmit} noValidate className="space-y-4">
         <p className="flex items-baseline justify-between rounded-lg bg-surface-container-low px-4 py-3">
           <span className="text-sm">Balance due</span>
-          <span className="data text-lg font-bold text-primary">{money(invoice.balanceAmount)}</span>
+          <span className="data text-lg font-semibold text-primary">{money(invoice.balanceAmount)}</span>
         </p>
         <Input
           label="Amount received"

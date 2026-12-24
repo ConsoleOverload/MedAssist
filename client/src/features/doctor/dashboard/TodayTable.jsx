@@ -23,7 +23,7 @@ const ACTIONS = {
   completed: { label: 'View notes', variant: 'outline' },
 };
 
-export const TodayTable = ({ visits, onOpen, busy }) => {
+export const TodayTable = ({ visits, onOpen, isRunning }) => {
   const [filter, setFilter] = useState('all');
   const matching = (statuses) => (statuses ? visits.filter((visit) => statuses.includes(visit.status)) : visits);
   const active = FILTERS.find(({ value }) => value === filter);
@@ -94,7 +94,7 @@ export const TodayTable = ({ visits, onOpen, busy }) => {
                     size="sm"
                     variant={action.variant}
                     icon={action.icon}
-                    isLoading={busy === visit._id}
+                    isLoading={isRunning(visit._id)}
                     onClick={() => onOpen(visit)}
                   >
                     {action.label}

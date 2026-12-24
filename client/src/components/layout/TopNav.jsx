@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ROLES, ROLE_INFO } from '../../constants/roles.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useNotifications } from '../../context/NotificationContext.jsx';
+import { LOCALE } from '../../constants/clinic.js';
 import { formatDateTime } from '../../utils/format.js';
 import { PatientSearch } from '../shared/PatientSearch.jsx';
 import { IconButton, buttonClass } from '../ui/Button.jsx';
@@ -61,7 +62,7 @@ const Notifications = () => {
             {...props}
           />
           {unreadCount > 0 && (
-            <span className="pointer-events-none absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[11px] font-bold text-on-error">
+            <span className="pointer-events-none absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-error px-1 text-[11px] font-semibold text-on-error">
               {unreadCount > 9 ? '9+' : unreadCount}
             </span>
           )}
@@ -174,9 +175,15 @@ export const TopNav = ({ onOpenMenu }) => {
 
   return (
     <header className="sticky top-0 z-30 border-b border-surface-container-high bg-surface-container-lowest">
-      <div className="flex h-16 items-center gap-2 px-4 sm:gap-3 sm:px-6">
+      <div className="flex h-14 items-center gap-2 px-4 sm:gap-3 sm:px-6">
         <IconButton icon="menu" label="Open menu" onClick={onOpenMenu} className="-ml-2 lg:hidden" />
         <div className="min-w-0 flex-1">{canSearch && <PatientSearch onSelect={openPatient} />}</div>
+        <p className="hidden shrink-0 text-right text-xs leading-4 text-on-surface-variant lg:block">
+          <span className="block font-semibold text-on-surface">{ROLE_INFO[user.role].workspace}</span>
+          <span className="data">
+            {new Date().toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })}
+          </span>
+        </p>
         {isFrontDesk && (
           <Link to="/receptionist/patients/new" className={buttonClass({ className: 'max-sm:px-2.5' })}>
             <Icon name="person_add" className="!text-[18px]" />

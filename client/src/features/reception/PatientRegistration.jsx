@@ -8,8 +8,10 @@ import { FormSection, Input, Select } from '../../components/ui/Form.jsx';
 import { PageHeader } from '../../components/ui/Page.jsx';
 import { useAction } from '../../hooks/useAction.js';
 import { required, useForm } from '../../hooks/useForm.js';
+import { useRequestId } from '../../hooks/useRequestId.js';
 import { fullName, splitList, todayISO } from '../../utils/format.js';
 import { BLOOD_GROUP_OPTIONS, GENDER_OPTIONS } from '../../constants/patient.js';
+import { SignUpCode } from './SignUpCode.jsx';
 
 const EMPTY_FORM = {
   firstName: '',
@@ -60,7 +62,7 @@ const toPatient = (values) => ({
 const Registered = ({ patient, onAnother }) => (
   <Card className="text-center">
     <p className="text-sm text-on-surface-variant">Registered</p>
-    <p className="mt-1 text-xl font-bold">{fullName(patient)}</p>
+    <p className="mt-1 text-xl font-semibold">{fullName(patient)}</p>
     <p className="data mt-3 inline-block rounded-lg bg-surface-container px-4 py-2 text-lg font-semibold text-primary">
       {patient.mrn}
     </p>
@@ -68,6 +70,7 @@ const Registered = ({ patient, onAnother }) => (
       <Button variant="outline" onClick={onAnother}>
         Register another patient
       </Button>
+      <SignUpCode patient={patient} />
       <Link to={`/receptionist/booking?patient=${patient._id}`} className={buttonClass()}>
         Book an appointment
       </Link>
@@ -78,6 +81,7 @@ const Registered = ({ patient, onAnother }) => (
 export const PatientRegistration = () => {
   const { bind, values, validate, showServerErrors, reset } = useForm(EMPTY_FORM);
   const { run, isBusy } = useAction();
+  const { withId } = useRequestId();
   const [registered, setRegistered] = useState(null);
   const [problem, setProblem] = useState('');
 
@@ -96,7 +100,7 @@ export const PatientRegistration = () => {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    run(async () => setRegistered(await patientApi.create(toPatient(values))), {
+    run(async () => setRegistered(await patientApi.create(withId(toPatient(values)))), {
       onError: (error) => {
         if (!showServerErrors(error)) setProblem(error.message);
         window.scrollTo({ top: 0, behavior: 'smooth' });

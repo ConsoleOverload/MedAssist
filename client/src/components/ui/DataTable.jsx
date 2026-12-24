@@ -66,7 +66,7 @@ export const DataTable = ({ columns, rows, loading, error, onRetry, empty, meta,
                 {columns.map((column, index) => (
                   <td
                     key={column.header || index}
-                    className={clsx('px-4 py-3 align-middle', column.align === 'right' && 'text-right', column.className)}
+                    className={clsx('px-4 py-2.5 align-middle', column.align === 'right' && 'text-right', column.className)}
                   >
                     {column.render(row)}
                   </td>

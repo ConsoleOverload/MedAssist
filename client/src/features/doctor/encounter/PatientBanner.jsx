@@ -14,12 +14,12 @@ export const PatientBanner = ({ patient }) => {
   return (
     <section
       aria-label="Patient"
-      className="sticky top-16 z-20 rounded-xl border border-surface-container-high bg-surface-container-lowest px-5 py-3 shadow-card max-md:static"
+      className="sticky top-14 z-20 rounded-xl border border-surface-container-high bg-surface-container-lowest px-5 py-3 max-md:static"
     >
       <dl className="flex flex-wrap items-center gap-x-8 gap-y-2">
         <div>
           <dt className="sr-only">Name</dt>
-          <dd className="text-lg font-bold leading-tight">{fullName(patient)}</dd>
+          <dd className="text-lg font-semibold leading-tight">{fullName(patient)}</dd>
           <dd className="data text-sm text-on-surface-variant">{patient.mrn}</dd>
         </div>
         <Fact label="Age and date of birth">

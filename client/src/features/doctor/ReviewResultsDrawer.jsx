@@ -9,7 +9,7 @@ import { formatDateTime } from '../../utils/format.js';
 
 /** Results next to the button that signs them, so nothing is verified unseen. */
 export const ReviewResultsDrawer = ({ order, onClose, onDone }) => {
-  const { run, busy, isBusy } = useAction();
+  const { run, isRunning, isBusy } = useAction();
   const criticalCount = order.results.filter((result) => result.flag === 'critical').length;
 
   const sign = (andRelease) =>
@@ -34,10 +34,10 @@ export const ReviewResultsDrawer = ({ order, onClose, onDone }) => {
       onClose={onClose}
       footer={
         <>
-          <Button variant="outline" disabled={isBusy} isLoading={busy === 'verify'} onClick={() => sign(false)}>
+          <Button variant="outline" disabled={isBusy} isLoading={isRunning('verify')} onClick={() => sign(false)}>
             Sign only
           </Button>
-          <Button icon="draw" disabled={isBusy} isLoading={busy === 'release'} onClick={() => sign(true)}>
+          <Button icon="draw" disabled={isBusy} isLoading={isRunning('release')} onClick={() => sign(true)}>
             Sign and release to patient
           </Button>
         </>

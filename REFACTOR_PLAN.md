@@ -54,18 +54,18 @@ Speed and robustness
 
 ## Phase 4: frontend
 
-- [ ] `api/client.js:97`: when a session ends, live updates retry forever and nobody is asked to sign in
-- [ ] `api/client.js:40`: requests have no time limit and are never cancelled
-- [ ] `useAction.js:14`: while one row is saving, a click on another row is silently ignored
-- [ ] `MyWaitCard.jsx:14`: state set during render
-- [ ] `EncounterEditor.jsx:193`: guard against printing an empty sheet
-- [ ] `AiSummary.jsx`: offers approval after signing; remind before signing instead
-- [ ] Invoice form adds up decimals; calculate in whole paise
-- [ ] Load only the icons in use; separate library code from app code; load the visit screen on demand
-- [ ] Admin: no trends. Add visits and payments for the last 14 days
-- [ ] Patient: show the amount due, not only the number of bills
-- [ ] Lab: six-stage bar with live counts
-- [ ] Design: 4-6 px controls, 8 px panels, hairlines instead of shadows, square tags instead of pills, compact figures instead of large cards, role and date in the top bar, `/` to search
+- [x] `api/client.js:97`: when a session ends, live updates retry forever and nobody is asked to sign in
+- [x] `api/client.js:40`: requests have no time limit and are never cancelled
+- [x] `useAction.js:14`: while one row is saving, a click on another row is silently ignored
+- [x] `MyWaitCard.jsx:14`: state set during render
+- [x] `EncounterEditor.jsx:193`: guard against printing an empty sheet
+- [x] `AiSummary.jsx`: offers approval after signing; remind before signing instead
+- [x] Invoice form adds up decimals; calculate in whole paise
+- [x] Load only the icons in use; separate library code from app code; load the visit screen on demand
+- [x] Admin: no trends. Add visits and payments for the last 14 days
+- [x] Patient: show the amount due, not only the number of bills
+- [x] Lab: six-stage bar with live counts
+- [x] Design: 4-6 px controls, 8 px panels, hairlines instead of shadows, square tags instead of pills, compact figures instead of large cards, role and date in the top bar, `/` to search
 
 ## Phase 5: verification
 

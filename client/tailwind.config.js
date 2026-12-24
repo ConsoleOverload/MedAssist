@@ -63,12 +63,17 @@ export default {
       sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
       mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
     },
+    // Three weights are loaded, so only three can be used.
+    fontWeight: { normal: '400', medium: '500', semibold: '600' },
+    // Tags 4px, controls 6px, panels 8px.
+    borderRadius: { none: '0', DEFAULT: '4px', md: '4px', lg: '6px', xl: '8px', full: '9999px' },
+    // Only things that float have a shadow. Everything on the page is separated by hairlines.
+    boxShadow: {
+      raised: '0 4px 12px -2px rgb(var(--color-on-surface) / 0.12)',
+      modal: '0 16px 40px -8px rgb(var(--color-on-surface) / 0.25)',
+    },
     extend: {
-      boxShadow: {
-        card: '0 1px 2px 0 rgb(var(--color-on-surface) / 0.05)',
-        raised: '0 4px 12px -2px rgb(var(--color-on-surface) / 0.10)',
-        modal: '0 16px 40px -8px rgb(var(--color-on-surface) / 0.25)',
-      },
+      transitionDuration: { DEFAULT: '150ms' },
     },
   },
   plugins: [],

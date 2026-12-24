@@ -40,7 +40,7 @@ const Result = ({ result }) => {
 /** Proves whether audit entries were changed after they were written, even directly in the database. */
 export const VerifyAudit = () => {
   const { auditSeals } = useFeatures();
-  const { run, busy, isBusy } = useAction();
+  const { run, isRunning, isBusy } = useAction();
   const [result, setResult] = useState(null);
   const fileRef = useRef(null);
   if (!auditSeals) return null;
@@ -76,10 +76,10 @@ export const VerifyAudit = () => {
       action={
         <div className="flex flex-wrap gap-2">
           <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={onFile} />
-          <Button variant="outline" size="sm" disabled={isBusy} isLoading={busy === 'receipt'} onClick={() => fileRef.current.click()}>
+          <Button variant="outline" size="sm" disabled={isBusy} isLoading={isRunning('receipt')} onClick={() => fileRef.current.click()}>
             Check against a receipt
           </Button>
-          <Button size="sm" disabled={isBusy} isLoading={busy === 'verify'} onClick={() => verify('verify')}>
+          <Button size="sm" disabled={isBusy} isLoading={isRunning('verify')} onClick={() => verify('verify')}>
             Verify audit trail
           </Button>
         </div>

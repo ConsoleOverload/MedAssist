@@ -6,21 +6,14 @@ import { StatusPill } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
 import { Card } from '../../components/ui/Card.jsx';
 import { DataTable } from '../../components/ui/DataTable.jsx';
-import { FilterTabs, PageHeader } from '../../components/ui/Page.jsx';
-import { LAB_PRIORITY, LAB_STAGES, LAB_STATUS } from '../../constants/status.js';
+import { PageHeader } from '../../components/ui/Page.jsx';
+import { LAB_PRIORITY, LAB_STATUS } from '../../constants/status.js';
 import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
 import { doctorName, formatDateTime } from '../../utils/format.js';
 import { CollectSampleModal } from './CollectSampleModal.jsx';
+import { LifecycleBar } from './LifecycleBar.jsx';
 import { ResultEntryModal } from './ResultEntryModal.jsx';
-
-const STAGE_COUNT_KEYS = {
-  ordered: 'ordered',
-  sample_collected: 'sampleCollected',
-  processing: 'processing',
-  completed_pending_verification: 'pendingVerification',
-  verified: 'verified',
-};
 
 /** The technician's next step. Once results are entered, the order is in the doctor's hands. */
 const NextStep = ({ order, isBusy, onOpen, onStart }) => {
@@ -45,12 +38,12 @@ export const LabWorkQueue = () => {
   const [stage, setStage] = useState('');
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState(null); // { type, order }
-  const { run, busy } = useAction();
+  const { run, isRunning } = useAction({ independent: true });
 
-  const orders = useApi(['lab', stage, page], () => labApi.list({ status: stage, page, limit: 20 }), {
+  const orders = useApi(['lab', stage, page], (options) => labApi.list({ status: stage, page, limit: 20 }, options), {
     topics: ['lab'],
   });
-  const stats = useApi('lab-stats', () => dashboardApi.getStats(), { topics: ['lab'] });
+  const stats = useApi('lab-stats', dashboardApi.getStats, { topics: ['lab'] });
 
   const refresh = () => {
     orders.reload();
@@ -72,26 +65,26 @@ export const LabWorkQueue = () => {
           </Button>
         }
       />
-      <div className="mb-3 flex">
-        <FilterTabs
-          label="Filter by stage"
-          value={stage}
-          onChange={(value) => {
-            setStage(value);
-            setPage(1);
-          }}
-          options={[
-            { value: '', label: 'All' },
-            ...LAB_STAGES.map((value) => ({
-              value,
-              label: LAB_STATUS[value].label,
-              count: stats.data?.kpis[STAGE_COUNT_KEYS[value]],
-            })),
-          ]}
-        />
-      </div>
+      <LifecycleBar
+        counts={stats.data?.kpis}
+        value={stage}
+        onChange={(value) => {
+          setStage(value);
+          setPage(1);
+        }}
+      />
 
-      <Card flush>
+      <Card
+        flush
+        title={stage ? LAB_STATUS[stage].label : 'All orders'}
+        action={
+          stage && (
+            <Button variant="ghost" size="sm" onClick={() => setStage('')}>
+              Show all
+            </Button>
+          )
+        }
+      >
         <DataTable
           rows={orders.data?.items}
           meta={orders.data?.meta}
@@ -133,7 +126,7 @@ export const LabWorkQueue = () => {
                 <div className="flex flex-wrap gap-2 md:justify-end">
                   <NextStep
                     order={order}
-                    isBusy={busy === order._id}
+                    isBusy={isRunning(order._id)}
                     onOpen={(type) => setDialog({ type, order })}
                     onStart={() =>
                       run(() => labApi.startProcessing(order._id), {

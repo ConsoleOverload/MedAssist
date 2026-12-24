@@ -11,31 +11,37 @@ const SAFETY_NET_MS = 5 * 60000; // live, but covers a missed message or the day
  * `key` is anything JSON-serializable that identifies the request; when it changes the data is
  * loaded again, and answers to older requests are ignored. A null key means "not yet".
  *
+ * `fetcher` receives { signal } to pass to the request, which is cancelled when the answer is no
+ * longer wanted.
+ *
  * `topics` lists what the screen shows ('queue', 'lab', 'billing', 'notifications'). It then
- * reloads by itself, quietly, whenever the server says one of them changed. `maxAgeMs` is for
- * figures that also change with the clock, such as a waiting time.
+ * reloads by itself, quietly, whenever the server says one of them changed. `maxAge(data)` gives
+ * the age in milliseconds after which data that also changes with the clock is loaded again.
  */
-export const useApi = (key, fetcher, { topics = '', maxAgeMs = Infinity } = {}) => {
+export const useApi = (key, fetcher, { topics = '', maxAge } = {}) => {
   const cacheKey = key === null ? null : JSON.stringify(key);
   const topicList = String(topics);
   const [state, setState] = useState({ key: undefined, data: undefined, error: null });
-  const fetcherRef = useRef(fetcher);
+  const latest = useRef({ fetcher, maxAge, data: undefined });
+  const controller = useRef(null);
   const latestRequest = useRef(0);
   const loadedAt = useRef(0);
   const isStale = useRef(false);
 
   useEffect(() => {
-    fetcherRef.current = fetcher;
+    latest.current = { fetcher, maxAge, data: state.data };
   });
 
   const load = useCallback(async () => {
     if (cacheKey === null) return;
     latestRequest.current += 1;
     const requestId = latestRequest.current;
+    controller.current?.abort();
+    controller.current = new AbortController();
     loadedAt.current = Date.now();
     isStale.current = false;
     try {
-      const data = await fetcherRef.current();
+      const data = await latest.current.fetcher({ signal: controller.current.signal });
       if (requestId === latestRequest.current) setState({ key: cacheKey, data, error: null });
     } catch (error) {
       if (requestId === latestRequest.current) {
@@ -53,6 +59,7 @@ export const useApi = (key, fetcher, { topics = '', maxAgeMs = Infinity } = {}) 
     load();
     return () => {
       latestRequest.current += 1;
+      controller.current?.abort();
     };
   }, [load]);
 
@@ -73,7 +80,8 @@ export const useApi = (key, fetcher, { topics = '', maxAgeMs = Infinity } = {}) 
     };
     const timer = setInterval(() => {
       const age = Date.now() - loadedAt.current;
-      if (age >= Math.min(maxAgeMs, getLive() ? SAFETY_NET_MS : FALLBACK_MS)) refresh();
+      const wantedAge = latest.current.maxAge?.(latest.current.data) ?? Infinity;
+      if (age >= Math.min(wantedAge, getLive() ? SAFETY_NET_MS : FALLBACK_MS)) refresh();
     }, CHECK_MS);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -81,7 +89,7 @@ export const useApi = (key, fetcher, { topics = '', maxAgeMs = Infinity } = {}) 
       clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [load, topicList, maxAgeMs]);
+  }, [load, topicList]);
 
   const isCurrent = state.key === cacheKey;
   return {

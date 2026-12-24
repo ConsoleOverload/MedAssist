@@ -34,7 +34,7 @@ export const Modal = ({ title, subtitle, children, footer, onClose, size = 'md',
         onClose?.();
       }}
       className={clsx(
-        'w-full bg-surface-container-lowest p-0 text-on-surface shadow-modal',
+        'w-full bg-surface-container-lowest p-0 text-left text-on-surface shadow-modal',
         isOpaque && 'opaque-backdrop',
         side === 'right'
           ? 'my-0 ml-auto mr-0 h-dvh max-h-none max-w-lg'

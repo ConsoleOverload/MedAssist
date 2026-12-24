@@ -51,7 +51,7 @@ const EventDetails = ({ event }) => (
 );
 
 export const PatientTimelineDrawer = ({ patient, onClose }) => {
-  const timeline = useApi(['timeline', patient._id], () => patientApi.getTimeline(patient._id));
+  const timeline = useApi(['timeline', patient._id], (options) => patientApi.getTimeline(patient._id, options));
   return (
     <Modal
       side="right"

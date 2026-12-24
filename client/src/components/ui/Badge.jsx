@@ -13,7 +13,7 @@ export const TONES = {
 export const Badge = ({ children, tone = 'neutral', icon, className }) => (
   <span
     className={clsx(
-      'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold',
+      'inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 text-xs font-semibold',
       TONES[tone],
       className
     )}

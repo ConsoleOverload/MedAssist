@@ -34,8 +34,12 @@ const Medicine = ({ medicine }) => (
 export const PatientPrescriptions = () => {
   const [page, setPage] = useState(1);
   const [printing, setPrinting] = useState(null);
-  const { run, busy, isBusy } = useAction();
-  const prescriptions = useApi(['my-prescriptions', page], () => prescriptionApi.list({ page, limit: 10 }), { topics: ['notifications'] });
+  const { run, isRunning, isBusy } = useAction();
+  const prescriptions = useApi(
+    ['my-prescriptions', page],
+    (options) => prescriptionApi.list({ page, limit: 10 }, options),
+    { topics: ['notifications'] }
+  );
 
   const explain = (prescription) =>
     run(
@@ -106,7 +110,7 @@ export const PatientPrescriptions = () => {
                       variant="tonal"
                       icon="auto_awesome"
                       disabled={isBusy}
-                      isLoading={busy === prescription._id}
+                      isLoading={isRunning(prescription._id)}
                       onClick={() => explain(prescription)}
                     >
                       Explain in plain language

@@ -40,8 +40,10 @@ export const PatientAppointments = () => {
   const [params, setParams] = useSearchParams();
   const [page, setPage] = useState(1);
   const [cancelling, setCancelling] = useState(null);
-  const { data, loading, error, reload } = useApi(['my-appointments', page], () =>
-    appointmentApi.list({ page, limit: 20 }), { topics: ['notifications'] }
+  const { data, loading, error, reload } = useApi(
+    ['my-appointments', page],
+    (options) => appointmentApi.list({ page, limit: 20 }, options),
+    { topics: ['notifications'] }
   );
   const isBooking = params.has('book');
   const bookButton = <Button icon="add" onClick={() => setParams({ book: 1 })}>Book a visit</Button>;

@@ -13,7 +13,6 @@ import { NeedsAttention } from './NeedsAttention.jsx';
 import { PendingApprovals } from './PendingApprovals.jsx';
 import { TodayTable } from './TodayTable.jsx';
 
-
 /** Whoever is in the room; otherwise the longest-waiting patient; otherwise the next booking. */
 const findActiveVisit = (visits) => {
   const byToken = (a, b) => (a.queueNumber ?? Infinity) - (b.queueNumber ?? Infinity);
@@ -32,16 +31,16 @@ const greeting = () => {
 
 export const DoctorDashboard = () => {
   const { user } = useAuth();
-  const dashboard = useApi('doctor-dashboard', () => dashboardApi.getStats(), {
+  const dashboard = useApi('doctor-dashboard', dashboardApi.getStats, {
     topics: ['queue', 'lab'],
   });
-  const { openVisit, busy } = useOpenVisit();
+  const { openVisit, isRunning } = useOpenVisit();
 
   const visits = dashboard.data?.todayAppointments ?? [];
   const activeVisit = findActiveVisit(visits);
   const patientId = activeVisit?.patientId?._id;
-  const careSummary = useApi(patientId ? ['care-summary', patientId] : null, () =>
-    patientApi.getCareSummary(patientId)
+  const careSummary = useApi(patientId ? ['care-summary', patientId] : null, (options) =>
+    patientApi.getCareSummary(patientId, options)
   );
   const count = (status) => visits.filter((visit) => visit.status === status).length;
 
@@ -80,7 +79,7 @@ export const DoctorDashboard = () => {
                   visit={activeVisit}
                   careSummary={careSummary.data}
                   onOpen={openVisit}
-                  isOpening={busy === activeVisit._id}
+                  isOpening={isRunning(activeVisit._id)}
                 />
               ) : (
                 <Card>
@@ -91,7 +90,7 @@ export const DoctorDashboard = () => {
                   />
                 </Card>
               )}
-              <TodayTable visits={visits} onOpen={openVisit} busy={busy} />
+              <TodayTable visits={visits} onOpen={openVisit} isRunning={isRunning} />
             </div>
             <div className="space-y-5">
               <NeedsAttention />

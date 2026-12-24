@@ -7,8 +7,8 @@ import { useAuth } from './AuthContext.jsx';
 const NotificationContext = createContext(null);
 
 export const NotificationProvider = ({ children }) => {
-  const { user } = useAuth();
-  useLiveUpdates(user?._id);
+  const { user, hasExpired } = useAuth();
+  useLiveUpdates(hasExpired ? null : user?._id);
   const { data, reload } = useApi(user ? ['notifications', user._id] : null, notificationApi.getMine, {
     topics: ['notifications'],
   });

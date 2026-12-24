@@ -12,7 +12,18 @@ const Line = ({ label, children }) => (
 );
 
 /** One last look at the visit before it is signed, with printing in the same step. */
-export const FinishDialog = ({ patient, notes, medicines, hasPrescription, safetyCheck, busy, onClose, onFinish }) => {
+export const FinishDialog = ({
+  patient,
+  notes,
+  medicines,
+  hasPrescription,
+  hasDraftSummary,
+  safetyCheck,
+  isBusy,
+  isRunning,
+  onClose,
+  onFinish,
+}) => {
   const { diagnoses, soapNotes, followUpPlan } = notes;
   return (
     <Modal
@@ -20,15 +31,15 @@ export const FinishDialog = ({ patient, notes, medicines, hasPrescription, safet
       onClose={onClose}
       footer={
         <>
-          <Button variant="outline" size="lg" disabled={Boolean(busy)} onClick={onClose}>
+          <Button variant="outline" size="lg" disabled={isBusy} onClick={onClose}>
             Go back
           </Button>
           <Button
             variant={hasPrescription ? 'outline' : 'success'}
             size="lg"
             icon={hasPrescription ? undefined : 'draw'}
-            disabled={Boolean(busy)}
-            isLoading={busy === 'sign'}
+            disabled={isBusy}
+            isLoading={isRunning('sign')}
             onClick={() => onFinish({ print: false })}
           >
             {hasPrescription ? 'Sign only' : 'Sign'}
@@ -38,8 +49,8 @@ export const FinishDialog = ({ patient, notes, medicines, hasPrescription, safet
               variant="success"
               size="lg"
               icon="print"
-              disabled={Boolean(busy)}
-              isLoading={busy === 'print'}
+              disabled={isBusy}
+              isLoading={isRunning('print')}
               onClick={() => onFinish({ print: true })}
             >
               Sign and print
@@ -84,6 +95,11 @@ export const FinishDialog = ({ patient, notes, medicines, hasPrescription, safet
               <Alert title="Check against allergies">{patient.allergies.join(', ')}</Alert>
             )
           ))}
+        {hasDraftSummary && (
+          <Alert tone="attention" icon="auto_awesome" title="The AI summary is not approved">
+            The patient will not see it. To include it, go back and approve it first.
+          </Alert>
+        )}
         <p className="text-sm text-on-surface-variant">After signing, the notes can no longer be edited.</p>
       </div>
     </Modal>

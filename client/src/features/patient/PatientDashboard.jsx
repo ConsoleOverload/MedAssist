@@ -2,25 +2,31 @@ import { Link } from 'react-router-dom';
 import { dashboardApi } from '../../api/endpoints.js';
 import { StatusPill } from '../../components/ui/Badge.jsx';
 import { buttonClass } from '../../components/ui/Button.jsx';
-import { Card, StatCard } from '../../components/ui/Card.jsx';
+import { Card } from '../../components/ui/Card.jsx';
 import { AsyncContent, EmptyState } from '../../components/ui/Feedback.jsx';
+import { MetricStrip } from '../../components/ui/Metrics.jsx';
 import { PageHeader } from '../../components/ui/Page.jsx';
 import { APPOINTMENT_STATUS } from '../../constants/status.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useApi } from '../../hooks/useApi.js';
-import { doctorName, formatDay } from '../../utils/format.js';
+import { doctorName, formatDay, money, plural } from '../../utils/format.js';
 import { MyWaitCard } from './MyWaitCard.jsx';
 
-const LINKS = [
-  { key: 'upcomingCount', to: '/patient/appointments', label: 'Upcoming visits', icon: 'calendar_today' },
-  { key: 'activePrescriptions', to: '/patient/prescriptions', label: 'Active prescriptions', icon: 'medication' },
-  { key: 'releasedLabReports', to: '/patient/lab-reports', label: 'Lab reports', icon: 'biotech' },
-  { key: 'unpaidInvoices', to: '/patient/invoices', label: 'Unpaid bills', icon: 'receipt_long' },
+const toMetrics = ({ upcomingCount, activePrescriptions, releasedLabReports, unpaidInvoices, amountDue } = {}) => [
+  { label: 'Upcoming visits', value: upcomingCount, to: '/patient/appointments' },
+  { label: 'Active prescriptions', value: activePrescriptions, to: '/patient/prescriptions' },
+  { label: 'Lab reports', value: releasedLabReports, to: '/patient/lab-reports' },
+  {
+    label: 'Amount due',
+    value: money(amountDue),
+    hint: unpaidInvoices > 0 ? plural(unpaidInvoices, 'unpaid bill') : 'Nothing to pay',
+    to: '/patient/invoices',
+  },
 ];
 
 export const PatientDashboard = () => {
   const { user } = useAuth();
-  const dashboard = useApi('patient-dashboard', () => dashboardApi.getStats(), {
+  const dashboard = useApi('patient-dashboard', dashboardApi.getStats, {
     topics: ['notifications'],
   });
 
@@ -42,13 +48,7 @@ export const PatientDashboard = () => {
         }
       />
       <MyWaitCard />
-      <div className="mb-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {LINKS.map(({ key, to, label, icon }) => (
-          <Link key={key} to={to} className="rounded-xl transition-shadow hover:shadow-raised">
-            <StatCard label={label} icon={icon} value={dashboard.data?.kpis[key]} loading={dashboard.loading} />
-          </Link>
-        ))}
-      </div>
+      <MetricStrip className="mb-5" loading={dashboard.loading} items={toMetrics(dashboard.data?.kpis)} />
       <Card title="Your next visits" icon="event" flush>
         <AsyncContent request={dashboard}>
           {({ upcomingAppointments }) =>

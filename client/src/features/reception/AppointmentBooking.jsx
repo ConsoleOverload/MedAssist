@@ -11,6 +11,7 @@ import { useAction } from '../../hooks/useAction.js';
 import { useApi } from '../../hooks/useApi.js';
 import { useRequestId } from '../../hooks/useRequestId.js';
 import { formatDay, fullName, money, todayISO } from '../../utils/format.js';
+import { SignUpCode } from './SignUpCode.jsx';
 
 export const AppointmentBooking = () => {
   const navigate = useNavigate();
@@ -20,7 +21,9 @@ export const AppointmentBooking = () => {
 
   // The chosen patient lives in the address (?patient=ID), so search and registration can link here.
   const patientId = params.get('patient');
-  const patient = useApi(patientId ? ['patient', patientId] : null, () => patientApi.getById(patientId));
+  const patient = useApi(patientId ? ['patient', patientId] : null, (options) =>
+    patientApi.getById(patientId, options)
+  );
   const services = useApi('services', catalogApi.listServices);
 
   const [slot, setSlot] = useState({ doctorId: '', date: todayISO(), startTime: '' });
@@ -78,6 +81,12 @@ export const AppointmentBooking = () => {
       <Card>
         <form onSubmit={onSubmit} noValidate className="space-y-5">
           <PatientPicker value={patient.data ?? null} error={errors.patient || patient.error?.message} onChange={choosePatient} />
+          {patient.data && !patient.data.userId && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p className="text-sm text-on-surface-variant">This patient has no online account yet.</p>
+              <SignUpCode patient={patient.data} />
+            </div>
+          )}
           <SlotPicker
             value={slot}
             errors={errors}

@@ -24,8 +24,10 @@ export const BillingManagement = () => {
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [dialog, setDialog] = useState(null); // { type: 'create' | 'pay' | 'print', invoice }
-  const { data, loading, error, reload } = useApi(['invoices', status, page], () =>
-    billingApi.list({ status, page, limit: 20 }), { topics: ['billing'] }
+  const { data, loading, error, reload } = useApi(
+    ['invoices', status, page],
+    (options) => billingApi.list({ status, page, limit: 20 }, options),
+    { topics: ['billing'] }
   );
 
   return (
@@ -80,7 +82,7 @@ export const BillingManagement = () => {
             {
               header: 'Balance',
               align: 'right',
-              className: 'data font-bold',
+              className: 'data font-semibold',
               render: (invoice) => money(invoice.balanceAmount),
             },
             {

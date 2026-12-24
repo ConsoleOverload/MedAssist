@@ -11,7 +11,7 @@ const RoleSwitcher = import.meta.env.DEV ? lazy(() => import('../../features/aut
 
 const linkClass = ({ isActive }) =>
   clsx(
-    'flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
+    'flex h-9 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors',
     isActive
       ? 'bg-primary-container text-on-primary'
       : 'text-inverse-on-surface/80 hover:bg-surface-container-lowest/10 hover:text-inverse-on-surface'
@@ -40,12 +40,12 @@ export const Sidebar = ({ isCollapsed, onToggleCollapsed, isMobileOpen, onCloseM
           isMobileOpen ? 'translate-x-0' : 'invisible -translate-x-full lg:visible lg:translate-x-0'
         )}
       >
-        <div className="flex h-16 shrink-0 items-center gap-3 px-4">
+        <div className="flex h-14 shrink-0 items-center gap-3 px-4">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-container">
             <Icon name="local_hospital" />
           </span>
           <div className={clsx('min-w-0', hideWhenCollapsed)}>
-            <p className="text-lg font-semibold leading-tight">MedAssist</p>
+            <p className="text-base font-semibold leading-tight tracking-tight">MedAssist</p>
           </div>
         </div>
 

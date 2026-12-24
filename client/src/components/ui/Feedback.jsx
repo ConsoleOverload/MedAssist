@@ -27,9 +27,7 @@ export const Alert = ({ tone = 'danger', icon, title, children, action, classNam
 
 export const EmptyState = ({ icon = 'inbox', title, description, action }) => (
   <div className="flex flex-col items-center px-6 py-10 text-center">
-    <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-container text-primary">
-      <Icon name={icon} className="!text-[24px]" />
-    </span>
+    <Icon name={icon} className="mb-2 !text-[28px] text-outline" />
     <p className="font-semibold">{title}</p>
     {description && <p className="mt-1 max-w-sm text-sm text-on-surface-variant">{description}</p>}
     {action && <div className="mt-4">{action}</div>}
@@ -38,9 +36,7 @@ export const EmptyState = ({ icon = 'inbox', title, description, action }) => (
 
 export const ErrorState = ({ error, onRetry }) => (
   <div role="alert" className="flex flex-col items-center px-6 py-10 text-center">
-    <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-error-container text-error">
-      <Icon name="cloud_off" className="!text-[24px]" />
-    </span>
+    <Icon name="cloud_off" className="mb-2 !text-[28px] text-error" />
     <p className="font-semibold">This could not be loaded</p>
     <p className="mt-1 max-w-sm text-sm text-on-surface-variant">{error?.message}</p>
     {onRetry && (

@@ -3,8 +3,9 @@ import { appointmentApi, dashboardApi } from '../../api/endpoints.js';
 import { PatientCell } from '../../components/shared/PatientIdentity.jsx';
 import { StatusPill } from '../../components/ui/Badge.jsx';
 import { Button } from '../../components/ui/Button.jsx';
-import { Card, StatCard } from '../../components/ui/Card.jsx';
+import { Card } from '../../components/ui/Card.jsx';
 import { DataTable } from '../../components/ui/DataTable.jsx';
+import { MetricStrip } from '../../components/ui/Metrics.jsx';
 import { ConfirmDialog } from '../../components/ui/Modal.jsx';
 import { PageHeader } from '../../components/ui/Page.jsx';
 import { APPOINTMENT_STATUS } from '../../constants/status.js';
@@ -15,24 +16,24 @@ import { describeWait } from '../../utils/wait.js';
 import { FollowUpList } from './FollowUpList.jsx';
 import { QuickCheckIn } from './QuickCheckIn.jsx';
 
-
 const Token = ({ number }) => (
-  <span className="data inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-primary px-2 text-base font-bold text-on-primary">
+  <span className="data inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-primary px-2 text-base font-semibold text-on-primary">
     {number ?? '—'}
   </span>
 );
 
 export const ReceptionistDashboard = () => {
-  const { data, loading, error, reload } = useApi('reception-desk', () => dashboardApi.getStats(), {
+  const { data, loading, error, reload } = useApi('reception-desk', dashboardApi.getStats, {
     topics: ['queue', 'billing'],
   });
-  const { run, busy, isBusy } = useAction();
+  const { run, isRunning } = useAction({ independent: true });
   const [confirming, setConfirming] = useState(null); // { visit, status }
   const kpis = data?.kpis ?? {};
 
   const changeStatus = async (visit, status, success) => {
     const isDone = await run(() => appointmentApi.updateStatus(visit._id, status), { key: visit._id, success });
-    if (isDone) setConfirming(null);
+    // Rows save independently, so leave a question about another patient open.
+    if (isDone) setConfirming((current) => (current?.visit._id === visit._id ? null : current));
     reload();
   };
 
@@ -54,12 +55,15 @@ export const ReceptionistDashboard = () => {
       <div className="space-y-5">
         <QuickCheckIn onCheckedIn={reload} />
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard label="Waiting now" value={kpis.inWaitingRoom} icon="groups" loading={loading} />
-          <StatCard label="In consultation" value={kpis.inConsultation} icon="stethoscope" loading={loading} />
-          <StatCard label="Visits today" value={kpis.appointmentsToday} icon="calendar_today" loading={loading} />
-          <StatCard label="Unpaid invoices" value={kpis.pendingInvoices} icon="receipt_long" loading={loading} />
-        </div>
+        <MetricStrip
+          loading={loading}
+          items={[
+            { label: 'Waiting now', value: kpis.inWaitingRoom },
+            { label: 'In consultation', value: kpis.inConsultation },
+            { label: 'Visits today', value: kpis.appointmentsToday },
+            { label: 'Unpaid invoices', value: kpis.pendingInvoices, to: '/receptionist/billing' },
+          ]}
+        />
 
         <Card
           title="Waiting room"
@@ -109,7 +113,7 @@ export const ReceptionistDashboard = () => {
                   v.status === 'arrived' ? (
                     <Button
                       size="sm"
-                      isLoading={busy === v._id}
+                      isLoading={isRunning(v._id)}
                       onClick={() =>
                         changeStatus(v, 'in-consultation', `${fullName(v.patientId)} was sent in.`)
                       }
@@ -149,7 +153,7 @@ export const ReceptionistDashboard = () => {
                     </Button>
                     <Button
                       size="sm"
-                      isLoading={busy === v._id}
+                      isLoading={isRunning(v._id)}
                       onClick={() => changeStatus(v, 'arrived', `${fullName(v.patientId)} is checked in.`)}
                     >
                       Check in
@@ -166,7 +170,7 @@ export const ReceptionistDashboard = () => {
         <ConfirmDialog
           title={confirming.status === 'completed' ? 'Mark this visit as completed?' : 'Mark as a no-show?'}
           confirmLabel={confirming.status === 'completed' ? 'Mark completed' : 'Mark no-show'}
-          isLoading={isBusy}
+          isLoading={isRunning(confirming.visit._id)}
           onClose={() => setConfirming(null)}
           onConfirm={() => changeStatus(confirming.visit, confirming.status, 'Visit updated.')}
         >

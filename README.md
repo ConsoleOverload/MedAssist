@@ -39,6 +39,16 @@ tests, the lab enters results, and the doctor signs and releases them to the pat
 The exact rules are in one file, `server/src/constants/permissions.js`. Administrators can read the
 same list in the app under Accounts and roles. Someone who does two jobs needs two accounts.
 
+Doctors can read every patient's history and sign any lab result, because colleagues cover for each
+other. They can write in, sign, prescribe in or move only their own visits.
+
+### Online accounts for patients
+
+New patients sign up by themselves. Someone the clinic already knows, by phone number or email, cannot:
+that would split their history in two. Reception checks who they are and chooses "Give online access",
+after registering them or on the booking page. This gives a code that works once within seven days,
+together with the patient's date of birth, and links the new account to their existing record.
+
 ### A visit in about a minute
 
 The doctor's visit screen asks for four things: complaint, diagnosis, medicines and when to come back.
@@ -71,7 +81,7 @@ Created by the seed, and offered as buttons on the sign-in page in development o
 | Command | What it does |
 | :--- | :--- |
 | `npm run dev` | Website and API with live reload |
-| `npm test` | API tests, each against its own temporary MongoDB |
+| `npm test` | API tests, each against its own temporary MongoDB, and website tests |
 | `npm run lint` | ESLint for both apps |
 | `npm run build` | Production build of the website into `client/dist` |
 | `npm start` | API; with `NODE_ENV=production` it also serves the built website |
@@ -99,14 +109,21 @@ client/src
   api/           one HTTP client and the list of endpoints
 ```
 
+Modules are imported from their own file; there are no `index.js` collections. Only the icons listed in
+`client/src/constants/icons.js` are downloaded, so add new ones there (a test checks this).
+
 Every API response has the form `{ success, data, message }`. Lists add `meta` with `page`, `pages`
 and `total`; failed validation adds `details` with one message per field.
 
 ## Rules the server enforces
 
 - **Roles.** Each route asks for a named permission from `permissions.js`. The account is re-read on every request, so
-  deactivating someone takes effect at once. The last active administrator cannot be deactivated.
+  deactivating someone takes effect at once, and a deactivated doctor can no longer be booked. The last
+  active administrator cannot be deactivated.
 - **Accounts.** Public sign-up creates patients only. Administrators create staff.
+- **Signed visits.** Once a visit is signed, no medicine or AI summary can be added to it. Notes change only
+  as an amendment with a reason.
+- **Money.** Calculated on the server in whole paise, whatever the browser sends.
 - **Booking.** A unique index stops two active appointments for the same doctor, day and time.
 - **Lab results.** `ordered`, `sample_collected`, `processing`, `completed_pending_verification`,
   `verified`, `released`, always in that order. The lab does the first four and a doctor the last
@@ -146,7 +163,8 @@ Reminders and seals run inside the server, so they pause while a free hosting pl
 
 Colors are CSS variables in `client/src/styles/index.css`, and Tailwind offers only those
 (`bg-primary`, `text-error`, and so on). Text is Inter; MRNs, accession IDs, vitals and money use
-JetBrains Mono through the `data` class; icons are Material Symbols Outlined.
+JetBrains Mono through the `data` class; icons are Material Symbols Outlined. Tags have 4px corners,
+controls 6px and panels 8px. Panels are separated by hairlines; only what floats has a shadow.
 
 | Token | Hex | Token | Hex |
 | :--- | :--- | :--- | :--- |
@@ -161,7 +179,8 @@ JetBrains Mono through the `data` class; icons are Material Symbols Outlined.
 ## Deploying
 
 All settings are described in `server/.env.example`. In production the server refuses to start
-without `JWT_SECRET` and `REFRESH_TOKEN_SECRET` of at least 32 characters each.
+without `JWT_SECRET` and `REFRESH_TOKEN_SECRET` of at least 32 characters each, and without
+`AUDIT_SEAL_KEY` unless `FEATURE_AUDIT_SEALS=false`.
 
 **One server.** Run `npm run build`, then `NODE_ENV=production npm start`.
 

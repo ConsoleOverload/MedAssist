@@ -7,7 +7,7 @@ import { DocumentFacts, PrintModal } from './PrintModal.jsx';
 const METHOD_LABELS = { bank_transfer: 'bank transfer' };
 
 const TotalRow = ({ label, value, strong }) => (
-  <div className={strong ? 'flex justify-between border-t border-outline-variant pt-1.5 font-bold' : 'flex justify-between'}>
+  <div className={strong ? 'flex justify-between border-t border-outline-variant pt-1.5 font-semibold' : 'flex justify-between'}>
     <dt>{label}</dt>
     <dd className="data">{value}</dd>
   </div>

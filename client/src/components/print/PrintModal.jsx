@@ -8,7 +8,7 @@ import { Modal } from '../ui/Modal.jsx';
 const Letterhead = ({ documentTitle, aside }) => (
   <header className="mb-5 flex items-start justify-between gap-6 border-b-2 border-primary pb-4">
     <div>
-      <p className="flex items-center gap-2 text-lg font-bold text-primary">
+      <p className="flex items-center gap-2 text-lg font-semibold text-primary">
         <Icon name="local_hospital" />
         {CLINIC.name}
       </p>

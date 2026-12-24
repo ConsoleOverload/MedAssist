@@ -46,6 +46,9 @@ export const doctorName = (doctor) => doctor?.userId?.name || 'Doctor';
 const moneyFormat = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY });
 export const money = (amount) => moneyFormat.format(Number(amount) || 0);
 
+/** For adding up, because 0.1 + 0.2 is not 0.3. Matches server/src/utils/money.js. */
+export const toPaise = (rupees) => Math.round(Number(((Number(rupees) || 0) * 100).toFixed(4)));
+
 /** "a, b , ,c" -> ['a', 'b', 'c'] */
 export const splitList = (text) =>
   text

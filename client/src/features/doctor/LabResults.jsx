@@ -45,7 +45,7 @@ export const LabResults = () => {
   const doctorId = showAll ? undefined : user.doctorProfile?._id;
   const { data, loading, error, reload } = useApi(
     ['lab-results', status, doctorId, page],
-    () => labApi.list({ status, doctorId, page, limit: 20 }),
+    (options) => labApi.list({ status, doctorId, page, limit: 20 }, options),
     { topics: ['lab'] }
   );
   const tab = TABS.find(({ value }) => value === status);

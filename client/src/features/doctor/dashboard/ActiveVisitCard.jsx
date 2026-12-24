@@ -45,13 +45,13 @@ export const ActiveVisitCard = ({ visit, careSummary, onOpen, isOpening }) => {
 
   return (
     <Card flush className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-primary px-5 py-3 text-on-primary">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-primary px-5 py-2 text-on-primary">
         <Heading visit={visit} />
       </div>
-      <div className="space-y-4 p-5">
+      <div className="space-y-4 px-5 py-4">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h2 className="text-xl font-bold">{fullName(patient)}</h2>
+            <h2 className="text-lg font-semibold tracking-tight">{fullName(patient)}</h2>
             <p className="text-sm text-on-surface-variant">
               <span className="data font-semibold text-on-surface">{patient?.mrn}</span>
               <span className="mx-2">{ageAndSex(patient)}</span>

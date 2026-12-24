@@ -34,8 +34,8 @@ const Slot = ({ slot, isSelected, onSelect }) => (
 export const SlotPicker = ({ value, onChange, errors = {}, refreshKey = 0 }) => {
   const { doctorId, date, startTime } = value;
   const doctors = useApi('doctors', doctorApi.list);
-  const slots = useApi(doctorId && date ? ['slots', doctorId, date, refreshKey] : null, () =>
-    doctorApi.getSlots(doctorId, date)
+  const slots = useApi(doctorId && date ? ['slots', doctorId, date, refreshKey] : null, (options) =>
+    doctorApi.getSlots(doctorId, date, options)
   );
 
   return (

@@ -5,7 +5,7 @@ import { useAction } from '../../hooks/useAction.js';
 /** Calls a waiting patient in when needed, then opens their chart. */
 export const useOpenVisit = () => {
   const navigate = useNavigate();
-  const { run, busy } = useAction();
+  const { run, isRunning } = useAction();
 
   const openVisit = (visit) =>
     run(
@@ -18,5 +18,5 @@ export const useOpenVisit = () => {
       { key: visit._id }
     );
 
-  return { openVisit, busy };
+  return { openVisit, isRunning };
 };

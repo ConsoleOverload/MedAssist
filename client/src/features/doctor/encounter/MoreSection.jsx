@@ -4,7 +4,7 @@ import { Icon } from '../../../components/ui/Icon.jsx';
 export const MoreSection = ({ icon, title, status, defaultOpen = false, children }) => (
   <details
     open={defaultOpen}
-    className="group rounded-xl border border-surface-container-high bg-surface-container-lowest shadow-card"
+    className="group rounded-xl border border-surface-container-high bg-surface-container-lowest"
   >
     <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-5 py-3 [&::-webkit-details-marker]:hidden">
       <Icon name={icon} className="text-primary" />

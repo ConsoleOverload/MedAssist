@@ -106,11 +106,11 @@ export const PrescriptionCard = ({
 
   return (
     <Card title="Medicines" icon="medication">
+      <div className="mb-4 flex flex-wrap items-center gap-2 md:hidden">
+        <span className="font-medium">Allergies</span>
+        <AllergyTags allergies={patient.allergies} />
+      </div>
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2 md:hidden">
-          <span className="font-medium">Allergies</span>
-          <AllergyTags allergies={patient.allergies} />
-        </div>
         {issued.length > 0 && <Issued prescriptions={issued} onPrint={onPrint} />}
         {last && (
           <LastPrescription

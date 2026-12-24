@@ -13,7 +13,11 @@ import { formatDate, money } from '../../utils/format.js';
 export const PatientInvoices = () => {
   const [page, setPage] = useState(1);
   const [printing, setPrinting] = useState(null);
-  const { data, loading, error, reload } = useApi(['my-invoices', page], () => billingApi.list({ page, limit: 20 }), { topics: ['notifications'] });
+  const { data, loading, error, reload } = useApi(
+    ['my-invoices', page],
+    (options) => billingApi.list({ page, limit: 20 }, options),
+    { topics: ['notifications'] }
+  );
 
   return (
     <>
@@ -40,7 +44,7 @@ export const PatientInvoices = () => {
             { header: 'For', render: (invoice) => invoice.items.map((item) => item.description).join(', ') },
             { header: 'Status', render: (invoice) => <StatusPill map={INVOICE_STATUS} status={invoice.status} /> },
             { header: 'Total', align: 'right', className: 'data', render: (invoice) => money(invoice.totalAmount) },
-            { header: 'Balance due', align: 'right', className: 'data font-bold', render: (invoice) => money(invoice.balanceAmount) },
+            { header: 'Balance due', align: 'right', className: 'data font-semibold', render: (invoice) => money(invoice.balanceAmount) },
             {
               align: 'right',
               render: (invoice) => (

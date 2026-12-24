@@ -37,13 +37,26 @@ const FALLBACK_MESSAGES = {
   429: 'Too many requests. Please wait a moment and try again.',
 };
 
+const TIMEOUT_MS = 90000; // generous, because a free hosting plan can need a minute to wake up
+
+/** Resolves once the server starts to answer. Aborting `signal` cancels the request at any point. */
 const send = async (path, { method = 'GET', body, signal } = {}) => {
   const token = tokenStore.get();
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (signal?.aborted) cancel();
+  signal?.addEventListener('abort', cancel, { once: true });
+  let isTooSlow = false;
+  const timer = setTimeout(() => {
+    isTooSlow = true;
+    cancel();
+  }, TIMEOUT_MS);
+
   try {
     return await fetch(`${BASE_URL}${path}`, {
       method,
       credentials: 'include',
-      signal,
+      signal: controller.signal,
       headers: {
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -51,7 +64,10 @@ const send = async (path, { method = 'GET', body, signal } = {}) => {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError('Cannot reach the server. Check your connection and try again.', 0);
+    const problem = isTooSlow ? 'The server is taking too long to answer.' : 'Cannot reach the server.';
+    throw new ApiError(`${problem} Check your connection and try again.`, 0);
+  } finally {
+    clearTimeout(timer);
   }
 };
 
@@ -72,7 +88,8 @@ const renewSession = () => {
   return renewal;
 };
 
-const request = async (path, options) => {
+/** Sends as the signed-in user. Renews the session once if needed, and says so if that fails. */
+const sendSignedIn = async (path, options) => {
   const usedToken = tokenStore.get();
   let response = await send(path, options);
 
@@ -83,7 +100,11 @@ const request = async (path, options) => {
       onSessionExpired();
     }
   }
+  return response;
+};
 
+const request = async (path, options) => {
+  const response = await sendSignedIn(path, options);
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
     const message =
@@ -95,8 +116,7 @@ const request = async (path, options) => {
 
 /** Opens the live update connection, renewing the session first if it has expired. */
 export const openEventStream = async (signal) => {
-  let response = await send('/events', { signal });
-  if (response.status === 401 && (await renewSession())) response = await send('/events', { signal });
+  const response = await sendSignedIn('/events', { signal });
   if (!response.ok) throw new ApiError('Live updates are not available.', response.status);
   return response;
 };
@@ -107,13 +127,14 @@ const toQuery = (params = {}) => {
 };
 
 export const api = {
-  get: async (path, params) => (await request(path + toQuery(params))).data,
+  // Reads accept { signal }, which useApi supplies to cancel answers nobody is waiting for.
+  get: async (path, params, options) => (await request(path + toQuery(params), options)).data,
   /** For paginated endpoints. Resolves to { items, meta: { page, pages, total } }. */
-  list: async (path, params) => {
-    const { data, meta } = await request(path + toQuery(params));
+  list: async (path, params, options) => {
+    const { data, meta } = await request(path + toQuery(params), options);
     return { items: data ?? [], meta };
   },
-  post: async (path, body = {}) => (await request(path, { method: 'POST', body })).data,
+  post: async (path, body = {}, options) => (await request(path, { ...options, method: 'POST', body })).data,
   put: async (path, body = {}) => (await request(path, { method: 'PUT', body })).data,
   patch: async (path, body = {}) => (await request(path, { method: 'PATCH', body })).data,
   delete: async (path) => (await request(path, { method: 'DELETE' })).data,

@@ -4,9 +4,9 @@ import { HYPOXIA_SPO2, describeVitals } from '../../constants/vitals.js';
 
 const TILE = {
   danger: 'border-error bg-error-container text-on-error-container',
-  attention: 'border-secondary-container bg-secondary-fixed text-on-secondary-fixed',
-  success: 'border-surface-container-high bg-surface-container-low',
-  neutral: 'border-surface-container-high bg-surface-container-low',
+  attention: 'border-secondary bg-surface-container-lowest',
+  success: 'border-surface-container-high bg-surface-container-lowest',
+  neutral: 'border-surface-container-high bg-surface-container-lowest',
 };
 
 /** The five key readings. Anything abnormal is marked by color, icon and wording together. */
@@ -30,7 +30,13 @@ export const VitalsRibbon = ({ vitals, age }) => {
             <dd>
               <span className="data text-lg font-semibold">{value ?? '—'}</span>
               {value !== null && <span className="ml-1 inline-block text-xs">{unit}</span>}
-              <span className="flex min-h-4 items-center gap-1 text-xs font-medium">
+              <span
+                className={clsx(
+                  'flex min-h-4 items-center gap-1 text-xs font-medium',
+                  tone === 'attention' && 'text-secondary',
+                  (tone === 'success' || tone === 'neutral') && 'text-on-surface-variant'
+                )}
+              >
                 {(tone === 'danger' || tone === 'attention') && <Icon name="warning" className="!text-[14px]" />}
                 {note}
               </span>

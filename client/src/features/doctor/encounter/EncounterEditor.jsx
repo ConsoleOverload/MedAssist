@@ -90,7 +90,7 @@ const onOneSheet = (prescriptions) => ({
 
 export const EncounterEditor = ({ encounter, onReload }) => {
   const navigate = useNavigate();
-  const { run, busy, isBusy } = useAction();
+  const { run, isRunning, isBusy } = useAction();
   const { _id: encounterId, patientId: patient } = encounter;
 
   const [status, setStatus] = useState(encounter.status);
@@ -105,12 +105,12 @@ export const EncounterEditor = ({ encounter, onReload }) => {
   const { withId, done } = useRequestId();
   const revision = useRef(encounter.revision ?? 0);
 
-  const issued = useApi(['encounter-prescriptions', encounterId], () => prescriptionApi.list({ encounterId }));
-  const orderedLabs = useApi(['encounter-labs', encounterId], () => labApi.list({ encounterId }));
+  const issued = useApi(['encounter-prescriptions', encounterId], (options) => prescriptionApi.list({ encounterId }, options));
+  const orderedLabs = useApi(['encounter-labs', encounterId], (options) => labApi.list({ encounterId }, options));
   const isSigned = status !== 'draft';
-  const usual = useApi(isSigned ? null : 'usual-choices', () => encounterApi.getUsualChoices());
-  const history = useApi(isSigned ? null : ['patient-prescriptions', patient._id], () =>
-    prescriptionApi.list({ patientId: patient._id, limit: 10 })
+  const usual = useApi(isSigned ? null : 'usual-choices', encounterApi.getUsualChoices);
+  const history = useApi(isSigned ? null : ['patient-prescriptions', patient._id], (options) =>
+    prescriptionApi.list({ patientId: patient._id, limit: 10 }, options)
   );
   const issuedHere = issued.data?.items ?? [];
   const last = history.data?.items.find(
@@ -119,8 +119,8 @@ export const EncounterEditor = ({ encounter, onReload }) => {
 
   const { rxSafety } = useFeatures();
   const medicineNames = useDebounce(medicines.map(({ name }) => name).join('\n'), 200);
-  const safetyCheck = useApi(rxSafety && medicineNames ? ['safety', patient._id, medicineNames] : null, () =>
-    prescriptionApi.checkSafety(patient._id, medicineNames.split('\n'))
+  const safetyCheck = useApi(rxSafety && medicineNames ? ['safety', patient._id, medicineNames] : null, (options) =>
+    prescriptionApi.checkSafety(patient._id, medicineNames.split('\n'), options)
   );
 
   const saveNotes = useCallback(
@@ -190,6 +190,7 @@ export const EncounterEditor = ({ encounter, onReload }) => {
     // Already signed: if loading fails, the signed page stays open with its own Print button.
     await run(async () => {
       const { items } = await prescriptionApi.list({ encounterId });
+      if (items.length === 0) throw new Error('There is no prescription to print for this visit.');
       setPrinting({ prescription: onOneSheet(items), isLast: true });
     });
   };
@@ -292,7 +293,7 @@ export const EncounterEditor = ({ encounter, onReload }) => {
           onAdviceChange={setAdvice}
           isSigned={isSigned}
           isBusy={isBusy}
-          isIssuing={busy === 'prescribe'}
+          isIssuing={isRunning('prescribe')}
           onIssue={() => run(issuePrescription, { key: 'prescribe', success: 'Prescription issued.' })}
           error={errorIn('medicine')}
           showMissing={hasTriedToFinish}
@@ -343,9 +344,9 @@ export const EncounterEditor = ({ encounter, onReload }) => {
         >
           <AiSummary
             summary={summary}
-            isSigned={status === 'finalized'}
+            isSigned={isSigned}
             isBusy={isBusy}
-            busy={busy}
+            isRunning={isRunning}
             onGenerate={() => run(generateSummary, { key: 'summary' })}
             onApprove={(text) =>
               run(async () => setSummary(await encounterApi.approveSummary(encounterId, text)), {
@@ -381,8 +382,10 @@ export const EncounterEditor = ({ encounter, onReload }) => {
           notes={notes}
           medicines={medicines}
           hasPrescription={medicines.length > 0 || issuedHere.length > 0}
+          hasDraftSummary={summary?.status === 'unapproved_draft'}
           safetyCheck={rxSafety ? safetyCheck : null}
-          busy={busy}
+          isBusy={isBusy}
+          isRunning={isRunning}
           onClose={() => setDialog(null)}
           onFinish={finish}
         />

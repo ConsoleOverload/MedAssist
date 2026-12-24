@@ -10,7 +10,7 @@ export const PageHeader = ({ title, description, actions }) => {
   return (
     <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{title}</h1>
+        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
         {description && <p className="mt-0.5 text-sm text-on-surface-variant">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -30,9 +30,9 @@ export const FilterTabs = ({ label, options, value, onChange }) => (
           aria-pressed={isActive}
           onClick={() => onChange(option.value)}
           className={clsx(
-            'rounded-md px-3 py-1.5 text-xs font-semibold transition-colors',
+            'rounded px-3 py-1.5 text-xs font-semibold transition-colors',
             isActive
-              ? 'bg-surface-container-lowest text-primary shadow-card'
+              ? 'bg-surface-container-lowest text-primary ring-1 ring-surface-container-highest'
               : 'text-on-surface-variant hover:text-on-surface'
           )}
         >
